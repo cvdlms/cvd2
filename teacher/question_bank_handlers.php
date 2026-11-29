@@ -728,6 +728,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     exit;
 }
 
+// Handle POST request for deleting multiple selected questions at once
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_questions_bulk') {
+    header('Content-Type: application/json');
+
+    try {
+        $items = json_decode($_POST['items'] ?? '', true);
+        if (!is_array($items) || empty($items)) {
+            throw new Exception("Danh sách câu hỏi cần xóa không hợp lệ");
+        }
+
+        $questionsFile = __DIR__ . "/questions/{$selectedGrade}/{$selectedSemester}/subject_{$selectedSubjectId}.json";
+        if (!file_exists($questionsFile)) {
+            throw new Exception("File câu hỏi không tồn tại");
+        }
+
+        $existingData = json_decode(file_get_contents($questionsFile), true) ?: [];
+
+        // Group requested question indices by topic index, skipping invalid/already-missing ones
+        $byTopic = [];
+        foreach ($items as $item) {
+            $topicIndex = isset($item['topic_index']) ? (int)$item['topic_index'] : -1;
+            $questionIndex = isset($item['index']) ? (int)$item['index'] : -1;
+            if ($topicIndex < 0 || $questionIndex < 0) {
+                continue;
+            }
+            if (!isset($existingData[$topicIndex]['questions'][$questionIndex])) {
+                continue;
+            }
+            $byTopic[$topicIndex][] = $questionIndex;
+        }
+
+        if (empty($byTopic)) {
+            throw new Exception("Không tìm thấy câu hỏi hợp lệ để xóa");
+        }
+
+        $deletedCount = 0;
+        foreach ($byTopic as $topicIndex => $questionIndices) {
+            // Sort descending within each topic so splicing never shifts an index not yet processed
+            $questionIndices = array_unique($questionIndices);
+            rsort($questionIndices);
+            foreach ($questionIndices as $questionIndex) {
+                if (!isset($existingData[$topicIndex]['questions'][$questionIndex])) {
+                    continue;
+                }
+                $removedQuestion = $existingData[$topicIndex]['questions'][$questionIndex];
+                qb_archive_question_history($questionsFile, 'delete', $existingData[$topicIndex]['topic'], $existingData[$topicIndex]['lesson'], $removedQuestion);
+                array_splice($existingData[$topicIndex]['questions'], $questionIndex, 1);
+                $deletedCount++;
+            }
+        }
+
+        // Remove topics that ended up with no questions left, then reindex
+        foreach ($existingData as $idx => $topicItem) {
+            if (empty($topicItem['questions'])) {
+                unset($existingData[$idx]);
+            }
+        }
+        $existingData = array_values($existingData);
+
+        if (file_put_contents($questionsFile, json_encode($existingData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))) {
+            echo json_encode(['success' => true, 'message' => "Đã xóa {$deletedCount} câu hỏi thành công", 'deleted' => $deletedCount]);
+        } else {
+            throw new Exception("Không thể lưu file sau khi xóa câu hỏi");
+        }
+
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+
+    exit;
+}
+
 // Handle POST request for editing questions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit_question') {
     header('Content-Type: application/json');

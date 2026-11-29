@@ -406,6 +406,29 @@ include '../includes/teacher_header.php';
         transition: background .15s ease, color .15s ease;
     }
     .subq-remove-btn:hover { background: var(--danger-light); color: var(--danger); }
+
+    /* ---------- Bulk select / delete ---------- */
+    .qb-checkbox-cell { width: 36px; text-align: center; vertical-align: middle; }
+    .qb-row-checkbox, .qb-select-all-lesson { width: 17px; height: 17px; cursor: pointer; }
+    .qb-bulk-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        z-index: 1050;
+        max-width: calc(100% - 32px);
+        background: var(--surface);
+        border: 1px solid var(--border-soft);
+        border-radius: 999px;
+        box-shadow: 0 12px 30px -10px rgba(15, 23, 42, .35);
+        padding: 10px 14px 10px 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        animation: qbSectionIn .2s ease;
+    }
+    .qb-bulk-bar .qb-bulk-count { font-weight: 700; font-size: .88rem; color: var(--ink); white-space: nowrap; }
 </style>
 
 <div class="main-content">
@@ -558,6 +581,9 @@ include '../includes/teacher_header.php';
                                                 <table class="table table-qb eduvn-table table-hover mb-0">
                                                     <thead>
                                                         <tr>
+                                                            <th style="width: 36px;" class="qb-checkbox-cell">
+                                                                <input type="checkbox" class="form-check-input qb-select-all-lesson" title="Chọn tất cả câu hỏi trong bài học này">
+                                                            </th>
                                                             <th style="width: 50px;">#</th>
                                                             <th>Nội dung câu hỏi</th>
                                                             <th>Đáp án đúng</th>
@@ -574,7 +600,10 @@ include '../includes/teacher_header.php';
                                                             $flatIndex = $globalIndex++;
                                                             $qImage = trim($q['image'] ?? '');
                                                             ?>
-                                                            <tr onclick="if (!event.target.closest('.delete-question')) { const modal = new bootstrap.Modal(document.getElementById('questionModal<?php echo $flatIndex; ?>')); modal.show(); }" style="cursor:pointer;">
+                                                            <tr onclick="if (!event.target.closest('.delete-question') && !event.target.closest('.qb-checkbox-cell')) { const modal = new bootstrap.Modal(document.getElementById('questionModal<?php echo $flatIndex; ?>')); modal.show(); }" style="cursor:pointer;">
+                                                                <td class="qb-checkbox-cell">
+                                                                    <input type="checkbox" class="form-check-input qb-row-checkbox" data-topic-index="<?php echo $topicIndex; ?>" data-index="<?php echo $item['index']; ?>">
+                                                                </td>
                                                                 <td class="fw-bold text-muted"><?php echo $flatIndex + 1; ?></td>
                                                                 <td class="fw-semibold text-dark">
                                                                     <?php echo strip_tags($q['question'], '<img>'); ?>
@@ -727,6 +756,13 @@ include '../includes/teacher_header.php';
                     Chưa có câu hỏi nào trong phạm vi môn học và học kì đã chọn.
                 </div>
             <?php endif; ?>
+
+            <!-- Sticky bulk action bar (shown when questions are selected) -->
+            <div class="qb-bulk-bar d-none" id="qbBulkBar">
+                <span class="qb-bulk-count"><i class="bi bi-check2-square text-primary me-1"></i><span id="qbBulkCount">0</span> câu hỏi đã chọn</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="qbBulkClearBtn">Bỏ chọn</button>
+                <button type="button" class="btn btn-sm btn-danger fw-bold" id="qbBulkDeleteBtn"><i class="bi bi-trash-fill me-1"></i>Xóa đã chọn</button>
+            </div>
         <?php else: ?>
             <div class="alert alert-info rounded-3 shadow-sm p-4 text-center">
                 <i class="bi bi-hand-index-thumb-fill fs-3 d-block mb-2 text-info"></i>

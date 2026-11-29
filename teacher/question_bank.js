@@ -610,6 +610,73 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    /* ================= Bulk select & delete ================= */
+    function qbUpdateBulkBar() {
+        const bar = document.getElementById('qbBulkBar');
+        const countEl = document.getElementById('qbBulkCount');
+        if (!bar || !countEl) return;
+        const n = document.querySelectorAll('.qb-row-checkbox:checked').length;
+        countEl.textContent = n;
+        bar.classList.toggle('d-none', n === 0);
+    }
+
+    function qbSyncLessonSelectAll(table) {
+        if (!table) return;
+        const selectAll = table.querySelector('.qb-select-all-lesson');
+        if (!selectAll) return;
+        const boxes = table.querySelectorAll('.qb-row-checkbox');
+        const checkedBoxes = table.querySelectorAll('.qb-row-checkbox:checked');
+        selectAll.checked = boxes.length > 0 && checkedBoxes.length === boxes.length;
+        selectAll.indeterminate = checkedBoxes.length > 0 && checkedBoxes.length < boxes.length;
+    }
+
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('qb-row-checkbox')) {
+            qbSyncLessonSelectAll(e.target.closest('table'));
+            qbUpdateBulkBar();
+        } else if (e.target.classList.contains('qb-select-all-lesson')) {
+            const table = e.target.closest('table');
+            if (table) {
+                table.querySelectorAll('.qb-row-checkbox').forEach(function(cb) { cb.checked = e.target.checked; });
+            }
+            qbUpdateBulkBar();
+        }
+    });
+
+    const qbBulkClearBtn = document.getElementById('qbBulkClearBtn');
+    if (qbBulkClearBtn) {
+        qbBulkClearBtn.addEventListener('click', function() {
+            document.querySelectorAll('.qb-row-checkbox:checked').forEach(function(cb) { cb.checked = false; });
+            document.querySelectorAll('.qb-select-all-lesson').forEach(function(cb) { cb.checked = false; cb.indeterminate = false; });
+            qbUpdateBulkBar();
+        });
+    }
+
+    const qbBulkDeleteBtn = document.getElementById('qbBulkDeleteBtn');
+    if (qbBulkDeleteBtn) {
+        qbBulkDeleteBtn.addEventListener('click', function() {
+            const checked = document.querySelectorAll('.qb-row-checkbox:checked');
+            if (!checked.length) return;
+
+            const items = Array.from(checked).map(function(cb) {
+                return { topic_index: cb.getAttribute('data-topic-index'), index: cb.getAttribute('data-index') };
+            });
+            currentDeleteData = { type: 'selected', items: items };
+
+            const deleteBody = document.getElementById('deleteModalBody');
+            if (deleteBody) {
+                deleteBody.innerHTML = '<div class="alert alert-danger mb-0 text-start"><i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>Bạn có chắc chắn muốn xóa <strong>' + items.length + ' câu hỏi</strong> đã chọn? Hành động này không thể hoàn tác!</div>';
+            }
+            const deleteTitle = document.getElementById('deleteModalLabel');
+            if (deleteTitle) {
+                deleteTitle.textContent = 'Xóa câu hỏi đã chọn';
+            }
+
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            deleteModal.show();
+        });
+    }
+
     // Handle delete all questions button
     const deleteAllBtn = document.getElementById('deleteAllBtn');
     if (deleteAllBtn) {
@@ -663,6 +730,31 @@ document.addEventListener('DOMContentLoaded', function() {
                 .catch(error => {
                     if (deleteModalInstance) deleteModalInstance.hide();
                     notifyError('Có lỗi xảy ra khi xóa câu hỏi!');
+                    console.error(error);
+                });
+            } else if (currentDeleteData.type === 'selected') {
+                const items = currentDeleteData.items;
+                fetch(window.location.href, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({
+                        action: 'delete_questions_bulk',
+                        items: JSON.stringify(items)
+                    })
+                })
+                .then(response => response.json())
+                .then(result => {
+                    if (deleteModalInstance) deleteModalInstance.hide();
+                    if (result.success) {
+                        notifySuccess(result.message || 'Đã xóa các câu hỏi đã chọn thành công!');
+                        setTimeout(() => location.reload(), 1000);
+                    } else {
+                        notifyError('Lỗi: ' + result.message);
+                    }
+                })
+                .catch(error => {
+                    if (deleteModalInstance) deleteModalInstance.hide();
+                    notifyError('Có lỗi xảy ra khi xóa câu hỏi đã chọn!');
                     console.error(error);
                 });
             } else if (currentDeleteData.type === 'all') {
