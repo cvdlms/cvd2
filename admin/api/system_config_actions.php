@@ -234,6 +234,32 @@ try {
             exit();
         }
         
+        // Update AI (Gemini) configuration
+        if (isset($_POST['action']) && $_POST['action'] === 'update_ai_config') {
+            $apiKey = trim((string)($_POST['ai_api_key'] ?? ''));
+            $model = trim((string)($_POST['ai_model'] ?? ''));
+
+            if ($apiKey === '' && isset($config['ai']['api_key'])) {
+                // Ô khóa để trống nghĩa là giữ khóa cũ (không ghi đè bằng rỗng)
+                $apiKey = $config['ai']['api_key'];
+            }
+
+            $config['ai'] = [
+                'provider' => 'gemini',
+                'api_key' => $apiKey,
+                'model' => $model !== '' ? $model : 'gemini-2.5-flash',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            $config['system']['last_updated'] = date('Y-m-d');
+
+            if (saveConfig($config)) {
+                echo json_encode(['success' => true, 'message' => 'Cập nhật cấu hình AI (Gemini) thành công']);
+            } else {
+                throw new Exception('Không thể lưu cấu hình');
+            }
+            exit();
+        }
+
         // Unknown action
         throw new Exception('Action không hợp lệ');
     }

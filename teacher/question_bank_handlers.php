@@ -650,6 +650,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     exit;
 }
 
+// Lưu hàng loạt câu hỏi do AI (Gemini) sinh ra, sau khi giáo viên đã xem/sửa và duyệt.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'ai_save_questions') {
+    header('Content-Type: application/json');
+
+    try {
+        $topic = trim((string)($_POST['topic'] ?? ''));
+        $lesson = trim((string)($_POST['lesson'] ?? ''));
+        if ($topic === '' || $lesson === '') {
+            throw new Exception("Thiếu chủ đề hoặc bài học");
+        }
+
+        $decoded = json_decode($_POST['questions_json'] ?? '', true);
+        if (!is_array($decoded) || !$decoded) {
+            throw new Exception("Không có câu hỏi nào được gửi để lưu");
+        }
+
+        $newQuestions = [];
+        foreach ($decoded as $i => $item) {
+            $qText = trim((string)($item['question'] ?? ''));
+            $opts = isset($item['options']) && is_array($item['options']) ? array_values(array_map('trim', $item['options'])) : [];
+            $correct = $item['correct'] ?? null;
+            $level = $item['level'] ?? 'VD';
+
+            if ($qText === '') throw new Exception("Câu " . ($i + 1) . " chưa có nội dung");
+            if (count($opts) < 2 || in_array('', $opts, true)) throw new Exception("Câu " . ($i + 1) . " cần tối thiểu 2 đáp án, không để trống");
+            if (!is_numeric($correct) || (int)$correct < 0 || (int)$correct >= count($opts)) throw new Exception("Câu " . ($i + 1) . " chưa chọn đáp án đúng hợp lệ");
+            if (!in_array($level, ['NB', 'TH', 'VD', 'VDC'], true)) $level = 'VD';
+
+            $newQuestions[] = [
+                'question' => $qText,
+                'type' => 'single',
+                'level' => $level,
+                'options' => $opts,
+                'correct' => (int)$correct,
+                'source' => 'ai',
+                'ai_generated_at' => date('Y-m-d H:i:s'),
+            ];
+        }
+
+        $questionsDir = __DIR__ . "/questions/{$selectedGrade}/{$selectedSemester}";
+        if (!is_dir($questionsDir)) {
+            mkdir($questionsDir, 0755, true);
+        }
+        $questionsFile = $questionsDir . "/subject_{$selectedSubjectId}.json";
+        $existingData = [];
+        if (file_exists($questionsFile)) {
+            $existingData = json_decode(file_get_contents($questionsFile), true) ?: [];
+        }
+
+        $topicIndex = null;
+        foreach ($existingData as $idx => $item) {
+            if ($item['topic'] === $topic && $item['lesson'] === $lesson) {
+                $topicIndex = $idx;
+                break;
+            }
+        }
+        if ($topicIndex === null) {
+            $existingData[] = ['topic' => $topic, 'lesson' => $lesson, 'questions' => []];
+            $topicIndex = count($existingData) - 1;
+        }
+
+        foreach ($newQuestions as $nq) {
+            $existingData[$topicIndex]['questions'][] = $nq;
+        }
+
+        if (file_put_contents($questionsFile, json_encode($existingData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE))) {
+            echo json_encode(['success' => true, 'message' => 'Đã lưu ' . count($newQuestions) . ' câu hỏi (AI) vào ngân hàng']);
+        } else {
+            throw new Exception("Không thể lưu câu hỏi vào file");
+        }
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+
+    exit;
+}
+
 // Handle POST request for deleting questions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_question') {
     header('Content-Type: application/json');

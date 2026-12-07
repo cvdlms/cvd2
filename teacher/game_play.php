@@ -330,6 +330,7 @@ button.act.big{
           <div class="cfgcol"><label>SỐ CÂU MỨC 1 — DỄ (NB)</label><input type="number" id="cfgNB" min="0" max="30" value="5"></div>
           <div class="cfgcol"><label>SỐ CÂU MỨC 2 — VỪA (TH)</label><input type="number" id="cfgTH" min="0" max="30" value="4"></div>
           <div class="cfgcol"><label>SỐ CÂU MỨC 3 — KHÓ (VD)</label><input type="number" id="cfgVD" min="0" max="30" value="4"></div>
+          <div class="cfgcol"><label>SỐ CÂU MỨC 4 — RẤT KHÓ (VDC)</label><input type="number" id="cfgVDC" min="0" max="30" value="0"></div>
         </div>
         <div class="availmsg" id="availMsg">Đang tải ngân hàng câu hỏi…</div>
         <div class="errmsg" id="startErr"></div>
@@ -400,8 +401,8 @@ const DEFAULT_QUESTIONS = [
   {q:"Danh hiệu 'Anh hùng Lao động' và câu hỏi khó nhất: Việt Nam gia nhập Liên Hợp Quốc vào năm nào?", opts:["1975","1977","1986","1995"], correct:1}
 ];
 
-const LEVEL_LABELS = { NB: 'Nhận biết', TH: 'Thông hiểu', VD: 'Vận dụng' };
-const LEVEL_DOTS = { NB: '🟢', TH: '🟡', VD: '🔴' };
+const LEVEL_LABELS = { NB: 'Nhận biết', TH: 'Thông hiểu', VD: 'Vận dụng', VDC: 'Vận dụng cao' };
+const LEVEL_DOTS = { NB: '🟢', TH: '🟡', VD: '🔴', VDC: '🟣' };
 const API = '../api/game_questions.php';
 
 let QUESTIONS = [], PRIZES = [], SAFE = [], gameMeta = null, sourceLabel = 'ngân hàng câu hỏi';
@@ -785,7 +786,7 @@ function renderSubjects(){
     const label = document.createElement('label');
     label.className = hasQ ? '' : 'subj-empty';
     const cnt = hasQ
-      ? 'NB ' + sub.levels.NB + ' · TH ' + sub.levels.TH + ' · VD ' + sub.levels.VD + ' · ' + sub.total + ' câu'
+      ? 'NB ' + sub.levels.NB + ' · TH ' + sub.levels.TH + ' · VD ' + sub.levels.VD + (sub.levels.VDC ? ' · VDC ' + sub.levels.VDC : '') + ' · ' + sub.total + ' câu'
       : 'chưa có câu hỏi';
     label.innerHTML = '<input type="checkbox" value="' + sub.id + '"><span class="subj-name">' + esc(sub.name) + '</span><span class="cnt">' + cnt + '</span>';
     if (hasQ) {
@@ -805,7 +806,8 @@ function collectCounts(){
   return {
     NB: clampInt(document.getElementById('cfgNB').value, 5),
     TH: clampInt(document.getElementById('cfgTH').value, 4),
-    VD: clampInt(document.getElementById('cfgVD').value, 4)
+    VD: clampInt(document.getElementById('cfgVD').value, 4),
+    VDC: clampInt(document.getElementById('cfgVDC').value, 0)
   };
 }
 
@@ -816,15 +818,15 @@ function renderAvail(){
     el.textContent = selectedSubjects.length ? '' : 'Chọn ít nhất một môn học ở trên, chọn số câu cho mỗi mức độ, rồi bấm "Bắt đầu chơi".';
     return;
   }
-  const sum = {NB:0, TH:0, VD:0};
+  const sum = {NB:0, TH:0, VD:0, VDC:0};
   metaData.subjects.forEach(s => {
     if (selectedSubjects.includes(s.id)) {
-      sum.NB += s.levels.NB; sum.TH += s.levels.TH; sum.VD += s.levels.VD;
+      sum.NB += s.levels.NB; sum.TH += s.levels.TH; sum.VD += s.levels.VD; sum.VDC += (s.levels.VDC || 0);
     }
   });
   const counts = collectCounts();
   let html = '', warn = false;
-  [['NB','Mức 1 (Dễ)'],['TH','Mức 2 (Vừa)'],['VD','Mức 3 (Khó)']].forEach(([k, label]) => {
+  [['NB','Mức 1 (Dễ)'],['TH','Mức 2 (Vừa)'],['VD','Mức 3 (Khó)'],['VDC','Mức 4 (Rất khó)']].forEach(([k, label]) => {
     const ok = counts[k] <= sum[k] && sum[k] > 0;
     if (counts[k] > 0 && !ok) warn = true;
     html += '<div>' + label + ': cần <b>' + counts[k] + '</b>, ngân hàng có <b>' + sum[k] + '</b> — '
@@ -850,6 +852,7 @@ function initConfig(){
   document.getElementById('cfgNB').value = clampInt(qs('nb'), 5);
   document.getElementById('cfgTH').value = clampInt(qs('th'), 4);
   document.getElementById('cfgVD').value = clampInt(qs('vd'), 4);
+  document.getElementById('cfgVDC').value = clampInt(qs('vdc'), 0);
 
   // Da chon mon/so cau tu man hinh thiet lap (game_show.php) -> bo qua
   // man hinh cau hinh lai, vao thang tro choi de tranh chon 2 lan.
@@ -861,7 +864,7 @@ function initConfig(){
 
   gSel.addEventListener('change', loadMeta);
   sSel.addEventListener('change', loadMeta);
-  ['cfgNB','cfgTH','cfgVD'].forEach(id => document.getElementById(id).addEventListener('input', renderAvail));
+  ['cfgNB','cfgTH','cfgVD','cfgVDC'].forEach(id => document.getElementById(id).addEventListener('input', renderAvail));
   loadMeta();
 }
 
@@ -871,7 +874,7 @@ function buildQuestionsParams(){
   p.set('grade', document.getElementById('cfgGrade').value);
   p.set('semester', document.getElementById('cfgSemester').value);
   const c = collectCounts();
-  p.set('nb', c.NB); p.set('th', c.TH); p.set('vd', c.VD);
+  p.set('nb', c.NB); p.set('th', c.TH); p.set('vd', c.VD); p.set('vdc', c.VDC);
   selectedSubjects.forEach(id => p.append('subjects[]', id));
   return p;
 }
@@ -913,9 +916,10 @@ function buildPrizes(n){
 function computeSafe(list){
   const lastOf = lv => { for (let i = list.length - 1; i >= 0; i--) { if ((list[i].level || 'NB') === lv) return i; } return -1; };
   const safe = [], last = list.length - 1;
-  const nb = lastOf('NB'), th = lastOf('TH');
+  const nb = lastOf('NB'), th = lastOf('TH'), vd = lastOf('VD');
   if (nb > 0) safe.push(nb);
   if (th > nb) safe.push(th);
+  if (vd > th) safe.push(vd);
   if (!safe.includes(last)) safe.push(last);
   return safe.sort((a, b) => a - b);
 }

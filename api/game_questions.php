@@ -301,7 +301,7 @@ function game_primary_subject_map(): array
 function game_level_counts(string $grade, string $semester, $subjectIds): array
 {
     if (!is_array($subjectIds)) $subjectIds = [(int)$subjectIds];
-    $counts = ['NB' => 0, 'TH' => 0, 'VD' => 0];
+    $counts = ['NB' => 0, 'TH' => 0, 'VD' => 0, 'VDC' => 0];
 
     foreach ($subjectIds as $subjectId) {
         $file = __DIR__ . '/../teacher/questions/' . $grade . '/' . $semester . '/subject_' . (int)$subjectId . '.json';
@@ -317,8 +317,7 @@ function game_level_counts(string $grade, string $semester, $subjectIds): array
                 if (!isset($q['options']) || !is_array($q['options'])) continue;
                 if (is_array($q['correct'] ?? null)) continue;
                 $level = $q['level'] ?? 'NB';
-                // Ngân hàng chỉ dùng 3 mức Biết / Hiểu / Vận dụng; VDC (cũ) gộp vào VD
-                if ($level === 'VDC') $level = 'VD';
+                // Ngân hàng dùng 4 mức: Biết / Hiểu / Vận dụng / Vận dụng cao
                 if (!isset($counts[$level])) $level = 'NB';
                 $counts[$level]++;
             }
@@ -348,9 +347,8 @@ function game_pool(string $grade, string $semester, array $subjectIds): array
                 if (!isset($q['options']) || !is_array($q['options'])) continue;
                 if (is_array($q['correct'] ?? null)) continue;
                 $level = $q['level'] ?? 'NB';
-                // Ngân hàng chỉ dùng 3 mức Biết / Hiểu / Vận dụng; VDC (cũ) gộp vào VD
-                if ($level === 'VDC') $level = 'VD';
-                if (!isset(['NB' => 1, 'TH' => 1, 'VD' => 1][$level])) $level = 'NB';
+                // Ngân hàng dùng 4 mức: Biết / Hiểu / Vận dụng / Vận dụng cao
+                if (!isset(['NB' => 1, 'TH' => 1, 'VD' => 1, 'VDC' => 1][$level])) $level = 'NB';
                 // Giữ nguyên công thức LaTeX ($...$) và thẻ <img> (hình học) trong câu hỏi,
                 // chỉ gộp khoảng trắng để hiển thị gọn trên màn hình trình chiếu.
                 $text = preg_replace('/\s+/u', ' ', (string)$q['question']);
@@ -481,6 +479,7 @@ $requested = [
     'NB' => max(0, min(30, (int)($_GET['nb'] ?? 5))),
     'TH' => max(0, min(30, (int)($_GET['th'] ?? 5))),
     'VD' => max(0, min(30, (int)($_GET['vd'] ?? 5))),
+    'VDC' => max(0, min(30, (int)($_GET['vdc'] ?? 0))),
 ];
 
 $pool = game_pool($grade, $semester, $subjectIds);
@@ -490,7 +489,7 @@ if (!$pool) {
 }
 
 // Gom theo mức độ, mỗi nhóm xáo thứ tự
-$byLevel = ['NB' => [], 'TH' => [], 'VD' => []];
+$byLevel = ['NB' => [], 'TH' => [], 'VD' => [], 'VDC' => []];
 foreach ($pool as $q) {
     $byLevel[$q['level']][] = $q;
 }
@@ -503,13 +502,14 @@ $borrow = [
     'NB' => [],
     'TH' => ['NB'],
     'VD' => ['TH', 'NB'],
+    'VDC' => ['VD', 'TH', 'NB'],
 ];
 
-$selected = ['NB' => [], 'TH' => [], 'VD' => []];
+$selected = ['NB' => [], 'TH' => [], 'VD' => [], 'VDC' => []];
 $warnings = [];
-$levelName = ['NB' => 'Nhận biết', 'TH' => 'Thông hiểu', 'VD' => 'Vận dụng'];
+$levelName = ['NB' => 'Nhận biết', 'TH' => 'Thông hiểu', 'VD' => 'Vận dụng', 'VDC' => 'Vận dụng cao'];
 
-foreach (['NB', 'TH', 'VD'] as $lv) {
+foreach (['NB', 'TH', 'VD', 'VDC'] as $lv) {
     $selected[$lv] = array_splice($byLevel[$lv], 0, $requested[$lv]);
     $need = $requested[$lv] - count($selected[$lv]);
     if ($need > 0) {
@@ -526,7 +526,7 @@ foreach (['NB', 'TH', 'VD'] as $lv) {
 }
 
 $questions = [];
-foreach (['NB', 'TH', 'VD'] as $lv) {
+foreach (['NB', 'TH', 'VD', 'VDC'] as $lv) {
     foreach ($selected[$lv] as $q) {
         $questions[] = game_shuffle_options([
             'question' => $q['question'],
@@ -546,7 +546,7 @@ if (!$questions) {
     exit;
 }
 
-$actualCounts = ['NB' => 0, 'TH' => 0, 'VD' => 0];
+$actualCounts = ['NB' => 0, 'TH' => 0, 'VD' => 0, 'VDC' => 0];
 foreach ($questions as $q) $actualCounts[$q['level']]++;
 
 echo json_encode([

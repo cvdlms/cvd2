@@ -451,6 +451,9 @@ include '../includes/teacher_header.php';
                     <button class="btn btn-primary btn-action-custom text-nowrap" type="button" data-bs-toggle="collapse" data-bs-target="#addQuestionForm">
                         <i class="bi bi-plus-lg me-1"></i>Thêm Câu Hỏi
                     </button>
+                    <button class="btn btn-outline-primary btn-action-custom text-nowrap" type="button" data-bs-toggle="collapse" data-bs-target="#aiGenerateForm">
+                        <i class="bi bi-magic me-1"></i>Tạo Câu Hỏi Bằng AI
+                    </button>
                     <button class="btn btn-outline-danger btn-action-custom text-nowrap" id="deleteAllBtn" type="button">
                         <i class="bi bi-trash me-1"></i>Xóa Tất Cả
                     </button>
@@ -517,6 +520,7 @@ include '../includes/teacher_header.php';
 
         <?php if ($selectedGrade && $selectedSubjectId && $selectedSemester): ?>
             <?php include 'question_bank_form.php'; ?>
+            <?php include 'question_bank_ai_form.php'; ?>
         <?php endif; ?>
 
         <!-- Questions Accordion Section -->
@@ -909,5 +913,6 @@ include '../includes/teacher_header.php';
 </script>
 <script src="../includes/toast-notifications.js?v=<?php echo filemtime(__DIR__ . '/../includes/toast-notifications.js'); ?>"></script>
 <script src="question_bank.js?v=<?php echo filemtime(__DIR__ . '/question_bank.js'); ?>"></script>
+<script src="question_bank_ai.js?v=<?php echo filemtime(__DIR__ . '/question_bank_ai.js'); ?>"></script>
 
 <?php include '../includes/teacher_footer.php'; ?>

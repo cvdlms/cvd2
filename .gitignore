@@ -34,6 +34,8 @@ admin/student_practice_history.json
 admin/premium_keys.json
 admin/premium_orders.json
 admin/premium_subscriptions.json
+# Chứa khóa API AI (Gemini) + cấu hình riêng theo từng máy chủ
+admin/system_config.json
 #teacher
 teacher/questions/
 teacher/exams/

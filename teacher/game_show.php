@@ -317,6 +317,7 @@ include '../includes/teacher_header.php';
     .subj-pill.nb { background: #dcfce7; color: #166534; }
     .subj-pill.th { background: #e0f2fe; color: #075985; }
     .subj-pill.vd { background: #fef3c7; color: #92400e; }
+    .subj-pill.vdc { background: #fee2e2; color: #991b1b; }
     .subj-pill.total { background: #f1f5f9; color: #334155; font-weight: 700; margin-left: auto; }
 
     /* Level Stepper Cards */
@@ -335,7 +336,8 @@ include '../includes/teacher_header.php';
     .level-stepper-card.lvl-nb { border-top: 4px solid #10b981; }
     .level-stepper-card.lvl-th { border-top: 4px solid #0ea5e9; }
     .level-stepper-card.lvl-vd { border-top: 4px solid #f59e0b; }
-    
+    .level-stepper-card.lvl-vdc { border-top: 4px solid #ef4444; }
+
     .level-stepper-card .lvl-icon-badge {
         width: 40px;
         height: 40px;
@@ -349,6 +351,7 @@ include '../includes/teacher_header.php';
     .lvl-nb .lvl-icon-badge { background: #ecfdf5; color: #059669; }
     .lvl-th .lvl-icon-badge { background: #f0f9ff; color: #0284c7; }
     .lvl-vd .lvl-icon-badge { background: #fffbeb; color: #d97706; }
+    .lvl-vdc .lvl-icon-badge { background: #fef2f2; color: #dc2626; }
 
     .level-stepper-card .lvl-name {
         font-weight: 700;
@@ -426,6 +429,7 @@ include '../includes/teacher_header.php';
     .diff-seg.nb { background: #10b981; }
     .diff-seg.th { background: #0ea5e9; }
     .diff-seg.vd { background: #f59e0b; }
+    .diff-seg.vdc { background: #ef4444; }
 
     /* Right Sidebar Readiness Box */
     .readiness-banner {
@@ -715,27 +719,31 @@ include '../includes/teacher_header.php';
                         </div>
                         <!-- Presets -->
                         <div class="d-flex flex-wrap gap-1">
-                            <button type="button" class="preset-chip-btn" data-nb="5" data-th="4" data-vd="4" onclick="gsApplyPreset(5,4,4,this)">
+                            <button type="button" class="preset-chip-btn" data-nb="5" data-th="4" data-vd="4" data-vdc="0" onclick="gsApplyPreset(5,4,4,0,this)">
                                 ⚡ Tiêu chuẩn (13 câu)
                             </button>
-                            <button type="button" class="preset-chip-btn active" data-nb="5" data-th="5" data-vd="5" onclick="gsApplyPreset(5,5,5,this)">
+                            <button type="button" class="preset-chip-btn active" data-nb="5" data-th="5" data-vd="5" data-vdc="0" onclick="gsApplyPreset(5,5,5,0,this)">
                                 ⭐ Chuẩn VTV (15 câu)
                             </button>
-                            <button type="button" class="preset-chip-btn" data-nb="4" data-th="3" data-vd="3" onclick="gsApplyPreset(4,3,3,this)">
+                            <button type="button" class="preset-chip-btn" data-nb="4" data-th="4" data-vd="4" data-vdc="3" onclick="gsApplyPreset(4,4,4,3,this)">
+                                🔥 Tăng Khó Dần (15 câu)
+                            </button>
+                            <button type="button" class="preset-chip-btn" data-nb="4" data-th="3" data-vd="3" data-vdc="0" onclick="gsApplyPreset(4,3,3,0,this)">
                                 🚀 Khởi động (10 câu)
                             </button>
-                            <button type="button" class="preset-chip-btn" data-nb="3" data-th="2" data-vd="2" onclick="gsApplyPreset(3,2,2,this)">
+                            <button type="button" class="preset-chip-btn" data-nb="3" data-th="2" data-vd="2" data-vdc="0" onclick="gsApplyPreset(3,2,2,0,this)">
                                 🎯 Nhanh (7 câu)
                             </button>
                         </div>
                     </div>
                     <p class="small text-muted mb-3">
                         Hệ thống tự động xếp thứ tự từ câu Dễ đến Khó. Điểm thưởng và mức kịch tính tăng dần theo thang câu hỏi.
+                        Thêm câu <b>Mức 4 (VDC)</b> để vài câu cuối (giải cao nhất) khó hẳn hơn, không bị trộn lẫn với Vận dụng thường.
                     </p>
 
                     <div class="row g-3 mb-3">
                         <!-- Mức 1 -->
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="level-stepper-card lvl-nb">
                                 <div>
                                     <div class="lvl-icon-badge"><i class="bi bi-lightbulb-fill"></i></div>
@@ -751,7 +759,7 @@ include '../includes/teacher_header.php';
                         </div>
 
                         <!-- Mức 2 -->
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="level-stepper-card lvl-th">
                                 <div>
                                     <div class="lvl-icon-badge"><i class="bi bi-lightning-charge-fill"></i></div>
@@ -767,7 +775,7 @@ include '../includes/teacher_header.php';
                         </div>
 
                         <!-- Mức 3 -->
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="level-stepper-card lvl-vd">
                                 <div>
                                     <div class="lvl-icon-badge"><i class="bi bi-trophy-fill"></i></div>
@@ -781,18 +789,35 @@ include '../includes/teacher_header.php';
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Mức 4 -->
+                        <div class="col-md-3">
+                            <div class="level-stepper-card lvl-vdc">
+                                <div>
+                                    <div class="lvl-icon-badge"><i class="bi bi-fire"></i></div>
+                                    <div class="lvl-name">Mức 4 · Vận Dụng Cao</div>
+                                    <div class="lvl-sub">Câu hỏi rất khó · Chốt hạ giải thưởng</div>
+                                </div>
+                                <div class="stepper-control mt-2">
+                                    <button type="button" class="stepper-btn" onclick="gsStepCount('gsVDC', -1)">−</button>
+                                    <input type="number" class="stepper-input" id="gsVDC" value="0" min="0" max="30">
+                                    <button type="button" class="stepper-btn" onclick="gsStepCount('gsVDC', 1)">+</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Difficulty Segmented Ratio Bar -->
                     <div class="p-3 bg-light rounded-3 mb-4 border">
                         <div class="d-flex justify-content-between align-items-center small fw-semibold text-muted mb-1">
                             <span>Tỷ lệ phân bố câu hỏi theo độ khó:</span>
-                            <span class="text-primary fw-bold" id="gsRatioSummary">NB: 33% · TH: 33% · VD: 33%</span>
+                            <span class="text-primary fw-bold" id="gsRatioSummary">NB: 33% · TH: 33% · VD: 33% · VDC: 0%</span>
                         </div>
                         <div class="difficulty-ratio-bar">
                             <div class="diff-seg nb" id="barNB" style="width: 33.3%;" title="Mức 1: Nhận biết"></div>
                             <div class="diff-seg th" id="barTH" style="width: 33.3%;" title="Mức 2: Thông hiểu"></div>
                             <div class="diff-seg vd" id="barVD" style="width: 33.4%;" title="Mức 3: Vận dụng"></div>
+                            <div class="diff-seg vdc" id="barVDC" style="width: 0%;" title="Mức 4: Vận dụng cao"></div>
                         </div>
                     </div>
 
@@ -896,7 +921,7 @@ include '../includes/teacher_header.php';
                     </div>
                     <div class="mb-0">
                         <i class="bi bi-magic me-1 text-warning"></i> <b>Cơ chế tự bù câu hỏi:</b>
-                        Nếu ngân hàng thiếu câu ở mức Khó (VD), hệ thống sẽ tự động bù đắp từ mức Vừa (TH) hoặc Dễ (NB) để bảo đảm đủ thời lượng trò chơi.
+                        Nếu ngân hàng thiếu câu ở mức cao (VDC/VD), hệ thống sẽ tự động bù đắp từ mức thấp hơn (VD/TH/NB) để bảo đảm đủ thời lượng trò chơi.
                     </div>
                 </div>
             </div>
@@ -911,7 +936,7 @@ include '../includes/teacher_header.php';
         grade: 'khoi7',
         semester: '<?php echo $defaultSemester; ?>',
         subjects: [],
-        counts: { NB: 5, TH: 5, VD: 5 }
+        counts: { NB: 5, TH: 5, VD: 5, VDC: 0 }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -953,6 +978,7 @@ include '../includes/teacher_header.php';
         GS.counts.NB = clampInt(p.get('nb'), GS.counts.NB);
         GS.counts.TH = clampInt(p.get('th'), GS.counts.TH);
         GS.counts.VD = clampInt(p.get('vd'), GS.counts.VD);
+        GS.counts.VDC = clampInt(p.get('vdc'), GS.counts.VDC);
     }
 
     function clampInt(v, d) {
@@ -961,7 +987,7 @@ include '../includes/teacher_header.php';
     }
 
     function updateTotal() {
-        const t = GS.counts.NB + GS.counts.TH + GS.counts.VD;
+        const t = GS.counts.NB + GS.counts.TH + GS.counts.VD + GS.counts.VDC;
         $('gsTotal').value = t;
         $('statTotalQ').textContent = t;
 
@@ -974,12 +1000,14 @@ include '../includes/teacher_header.php';
         const safeTotal = t > 0 ? t : 1;
         const pctNB = Math.round((GS.counts.NB / safeTotal) * 100);
         const pctTH = Math.round((GS.counts.TH / safeTotal) * 100);
-        const pctVD = Math.max(0, 100 - pctNB - pctTH);
+        const pctVD = Math.round((GS.counts.VD / safeTotal) * 100);
+        const pctVDC = Math.max(0, 100 - pctNB - pctTH - pctVD);
 
         $('barNB').style.width = pctNB + '%';
         $('barTH').style.width = pctTH + '%';
         $('barVD').style.width = pctVD + '%';
-        $('gsRatioSummary').textContent = 'NB: ' + pctNB + '% · TH: ' + pctTH + '% · VD: ' + pctVD + '%';
+        $('barVDC').style.width = pctVDC + '%';
+        $('gsRatioSummary').textContent = 'NB: ' + pctNB + '% · TH: ' + pctTH + '% · VD: ' + pctVD + '% · VDC: ' + pctVDC + '%';
 
         renderPrizeLadder(t);
     }
@@ -988,6 +1016,7 @@ include '../includes/teacher_header.php';
         $('gsNB').value = GS.counts.NB;
         $('gsTH').value = GS.counts.TH;
         $('gsVD').value = GS.counts.VD;
+        $('gsVDC').value = GS.counts.VDC;
     }
 
     window.gsStepCount = function (id, delta) {
@@ -1003,10 +1032,11 @@ include '../includes/teacher_header.php';
         clearPresetActive();
     };
 
-    window.gsApplyPreset = function (nb, th, vd, btn) {
+    window.gsApplyPreset = function (nb, th, vd, vdc, btn) {
         GS.counts.NB = nb;
         GS.counts.TH = th;
         GS.counts.VD = vd;
+        GS.counts.VDC = vdc || 0;
         setCountInputs();
         updateTotal();
         renderAvailability();
@@ -1079,6 +1109,7 @@ include '../includes/teacher_header.php';
                             <span class="subj-pill nb" title="Nhận biết">NB ${s.levels.NB}</span>
                             <span class="subj-pill th" title="Thông hiểu">TH ${s.levels.TH}</span>
                             <span class="subj-pill vd" title="Vận dụng">VD ${s.levels.VD}</span>
+                            ${s.levels.VDC ? `<span class="subj-pill vdc" title="Vận dụng cao">VDC ${s.levels.VDC}</span>` : ''}
                             <span class="subj-pill total">${s.total} câu</span>
                         ` : `
                             <span class="badge bg-secondary-subtle text-secondary small">Chưa có câu hỏi</span>
@@ -1126,7 +1157,7 @@ include '../includes/teacher_header.php';
     }
 
     function summarizeSelected() {
-        const sum = { NB: 0, TH: 0, VD: 0, total: 0 };
+        const sum = { NB: 0, TH: 0, VD: 0, VDC: 0, total: 0 };
         const meta = new Map((GS.meta ? GS.meta.subjects : []).map(s => [s.id, s]));
         GS.subjects.forEach(id => {
             const s = meta.get(id);
@@ -1134,6 +1165,7 @@ include '../includes/teacher_header.php';
                 sum.NB += (s.levels?.NB || 0);
                 sum.TH += (s.levels?.TH || 0);
                 sum.VD += (s.levels?.VD || 0);
+                sum.VDC += (s.levels?.VDC || 0);
                 sum.total += (s.total || 0);
             }
         });
@@ -1143,7 +1175,8 @@ include '../includes/teacher_header.php';
     const LEVEL_DEFS = [
         { key: 'NB', label: 'Mức 1 · Nhận biết (Dễ)', badgeClass: 'nb' },
         { key: 'TH', label: 'Mức 2 · Thông hiểu (Vừa)', badgeClass: 'th' },
-        { key: 'VD', label: 'Mức 3 · Vận dụng (Khó)', badgeClass: 'vd' }
+        { key: 'VD', label: 'Mức 3 · Vận dụng (Khó)', badgeClass: 'vd' },
+        { key: 'VDC', label: 'Mức 4 · Vận dụng cao (Rất khó)', badgeClass: 'vdc' }
     ];
 
     function renderAvailability() {
@@ -1265,6 +1298,7 @@ include '../includes/teacher_header.php';
         p.set('nb', GS.counts.NB);
         p.set('th', GS.counts.TH);
         p.set('vd', GS.counts.VD);
+        p.set('vdc', GS.counts.VDC);
         return 'game_play.php?' + p.toString();
     }
 
@@ -1333,9 +1367,9 @@ include '../includes/teacher_header.php';
         });
 
         // Direct input change listeners
-        ['gsNB', 'gsTH', 'gsVD'].forEach((id, i) => {
+        ['gsNB', 'gsTH', 'gsVD', 'gsVDC'].forEach((id, i) => {
             $(id).addEventListener('input', () => {
-                GS.counts[['NB', 'TH', 'VD'][i]] = clampInt($(id).value, 0);
+                GS.counts[['NB', 'TH', 'VD', 'VDC'][i]] = clampInt($(id).value, 0);
                 updateTotal();
                 renderAvailability();
                 clearPresetActive();

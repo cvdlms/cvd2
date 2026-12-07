@@ -64,6 +64,7 @@ if (file_exists('system_config.json')) {
         .premium-icon { background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%); }
         .security-icon { background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); }
         .system-icon { background: linear-gradient(135deg, #198754 0%, #157347 100%); }
+        .ai-icon { background: linear-gradient(135deg, #8e44ad 0%, #5b2c87 100%); }
         
         .status-badge {
             padding: 5px 15px;
@@ -218,6 +219,31 @@ if (file_exists('system_config.json')) {
                     </div>
                     <div class="text-center mt-3">
                         <a href="system_info_config.php" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-gear"></i> Cấu hình
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI (Gemini) Configuration -->
+            <div class="col-md-6 col-lg-3">
+                <div class="config-category" onclick="location.href='ai_config.php'">
+                    <div class="category-icon ai-icon text-white mx-auto">
+                        🤖
+                    </div>
+                    <h5 class="text-center mb-3">AI (Gemini)</h5>
+                    <div class="info-item">
+                        <span class="text-muted">Trạng thái:</span>
+                        <span class="status-badge <?php echo !empty($config['ai']['api_key'] ?? '') ? 'status-active' : 'status-inactive'; ?>">
+                            <?php echo !empty($config['ai']['api_key'] ?? '') ? 'Đã cấu hình' : 'Chưa có khóa'; ?>
+                        </span>
+                    </div>
+                    <div class="info-item">
+                        <span class="text-muted">Model:</span>
+                        <strong><?php echo htmlspecialchars($config['ai']['model'] ?? 'gemini-2.5-flash'); ?></strong>
+                    </div>
+                    <div class="text-center mt-3">
+                        <a href="ai_config.php" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-gear"></i> Cấu hình
                         </a>
                     </div>
