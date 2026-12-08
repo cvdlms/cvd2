@@ -154,6 +154,40 @@ function exam_sort_questions_by_type($questions) {
 }
 
 /**
+ * Scale each question's 'points' so they sum to the teacher-declared "Thang điểm"
+ * (total_points), instead of leaving them at the raw per-type values (single_ppq,
+ * tf_ppq, essay_ppq). Without this, a teacher who sets "Thang điểm" = 10 but leaves
+ * the per-type point fields at their defaults ends up with questions that only sum
+ * to 5, which then shows up as a mismatched total on the printed exam.
+ * Relative weighting between question types/custom essay points is preserved;
+ * rounding drift is absorbed by the last question so the sum matches exactly.
+ */
+function exam_scale_question_points($questions, $calcTotalPoints, $totalPoints) {
+    if (!is_array($questions) || empty($questions) || $calcTotalPoints <= 0) {
+        return $questions;
+    }
+    if (abs($calcTotalPoints - $totalPoints) < 0.005) {
+        return $questions;
+    }
+    $factor = $totalPoints / $calcTotalPoints;
+    $count = count($questions);
+    $running = 0.0;
+    $i = 0;
+    foreach ($questions as &$q) {
+        $i++;
+        if ($i === $count) {
+            $q['points'] = round($totalPoints - $running, 2);
+            if ($q['points'] < 0) $q['points'] = 0.0;
+        } else {
+            $q['points'] = round(((float)($q['points'] ?? 0)) * $factor, 2);
+            $running += $q['points'];
+        }
+    }
+    unset($q);
+    return $questions;
+}
+
+/**
  * Deterministic Fisher-Yates shuffle so exam.php and submit_exam.php agree
  * on the exact question order presented to the student.
  * Với Giữa kỳ và Cuối kỳ (hoặc đề thi có nhiều loại câu hỏi), câu hỏi luôn được

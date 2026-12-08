@@ -319,6 +319,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $totalPoints = isset($_POST['total_points']) && (float)$_POST['total_points'] > 0
                 ? (float)$_POST['total_points']
                 : round($calcTotalPoints, 2);
+            $selectedQuestions = exam_scale_question_points($selectedQuestions, $calcTotalPoints, $totalPoints);
             $subjectName = '';
             foreach ($subjects as $subj) {
                 if ($subj['id'] == $examSubjectId) {
@@ -478,6 +479,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $totalPoints = isset($_POST['total_points']) && (float)$_POST['total_points'] > 0
                 ? (float)$_POST['total_points']
                 : round($calcTotalPoints, 2);
+            $selectedQuestions = exam_scale_question_points($selectedQuestions, $calcTotalPoints, $totalPoints);
             $subjectName = '';
             foreach ($subjects as $subj) {
                 if ($subj['id'] == $examSubjectId) {
@@ -660,6 +662,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $totalPoints = isset($_POST['total_points']) && (float)$_POST['total_points'] > 0
                 ? (float)$_POST['total_points']
                 : round($calcTotalPoints, 2);
+            $selectedQuestions = exam_scale_question_points($selectedQuestions, $calcTotalPoints, $totalPoints);
             $subjectName = '';
             foreach ($subjects as $subj) {
                 if ($subj['id'] == $examSubjectId) {
@@ -1613,7 +1616,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 let singleCount = 0, tfCount = 0, essayCount = 0;
                 let essayPoints = 0;
 
-                const singlePPQ = parseFloat(document.getElementById('singlePPQ')?.value) || 0;
+                let singlePPQ = parseFloat(document.getElementById('singlePPQ')?.value) || 0;
                 const tfPPQ = parseFloat(document.getElementById('tfPPQ')?.value) || 0;
                 const essayPPQ = parseFloat(document.getElementById('essayPPQ')?.value) || 0;
 
@@ -1638,6 +1641,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
                 });
 
+                // Kiểm tra thường xuyên chỉ gồm câu trắc nghiệm: lấy "Thang điểm" làm chuẩn
+                // và tự chia đều Điểm/câu theo đó, trừ khi người dùng vừa tự sửa tay ô Điểm/câu.
+                const categoryManualSel = document.getElementById('exam_category_manual');
+                const isRegularCategory = !categoryManualSel || categoryManualSel.value === 'regular';
+                const totalPointsInput = document.getElementById('total_points_manual');
+                const singlePPQInput = document.getElementById('singlePPQ');
+                const autoSyncPPQFromTotal = isRegularCategory && singleCount > 0 && source !== 'singlePPQ';
+                if (autoSyncPPQFromTotal) {
+                    const desiredTotal = parseFloat(totalPointsInput?.value) || 0;
+                    if (desiredTotal > 0) {
+                        singlePPQ = Math.round((desiredTotal / singleCount) * 100) / 100;
+                        if (singlePPQInput) singlePPQInput.value = singlePPQ;
+                    }
+                }
+
                 // Calculate subtotals
                 const singlePoints = Math.round(singleCount * singlePPQ * 100) / 100;
                 const tfPoints = Math.round(tfCount * tfPPQ * 100) / 100;
@@ -1660,8 +1678,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 if (tfPointsEl) tfPointsEl.textContent = tfPoints;
                 if (essayPointsEl) essayPointsEl.textContent = essayPoints;
                 if (totalPointsEl) totalPointsEl.textContent = totalPts;
-                const totalPointsInput = document.getElementById('total_points_manual');
-                if (totalPointsInput && totalPts > 0) {
+                if (totalPointsInput && totalPts > 0 && !autoSyncPPQFromTotal) {
                     totalPointsInput.value = totalPts;
                 }
 
@@ -1684,6 +1701,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             });
             document.getElementById('tfPPQ')?.addEventListener('input', function() {
                 updateSelectedCount('tfPPQ');
+            });
+            document.getElementById('total_points_manual')?.addEventListener('input', function() {
+                updateSelectedCount('totalPointsManual');
             });
 
             function updateSelectedQuestionsList() {
@@ -1863,7 +1883,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
             const categoryManualEl = document.getElementById('exam_category_manual');
             const categoryAutoEl = document.getElementById('exam_category_auto');
-            if (categoryManualEl) categoryManualEl.addEventListener('change', syncCategoryLocks);
+            if (categoryManualEl) categoryManualEl.addEventListener('change', function() {
+                syncCategoryLocks();
+                updateSelectedCount();
+            });
             if (categoryAutoEl) categoryAutoEl.addEventListener('change', () => {}); // auto lọc phía server
             syncCategoryLocks();
 
