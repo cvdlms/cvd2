@@ -739,7 +739,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $subjectId = (int)$_POST['subject_id'];
             $testName = trim($_POST['test_name']);
             $timeLimit = (int)$_POST['time_limit'];
-            $totalPoints = (int)$_POST['total_points'];
+            $totalPoints = (float)$_POST['total_points'];
             $editCategory = in_array($_POST['exam_category'] ?? '', ['regular', 'midterm', 'final'], true) ? $_POST['exam_category'] : null;
             $editSemester = $_POST['semester'] ?? $currentSemester;
             $removed_questions = $_POST['removed_questions'] ?? [];
@@ -793,6 +793,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $qCount = count($examData['questions']);
             $pointsPerQ = $qCount > 0 ? round($totalPoints / $qCount, 2) : 0;
+            $calcTotalPoints = round((float)array_sum(array_column($examData['questions'], 'points')), 2);
+            $examData['questions'] = exam_scale_question_points($examData['questions'], $calcTotalPoints, $totalPoints);
 
             // Update metadata
             if ($editCategory) { $examData['exam_category'] = $editCategory; }
