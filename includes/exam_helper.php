@@ -504,14 +504,33 @@ function exam_subject_allowed($subjectId, array $allowedSubjects) {
 }
 
 /**
- * Quét toàn bộ kho kết quả tìm các bài còn câu TỰ LUẬN chưa chấm.
+ * Quét toàn bộ kho kết quả tìm các bài có câu TỰ LUẬN.
  * Nguồn: file cá nhân shared/scores/{code}.json + practice_results.json
  * (student_score.json chỉ là bản rút gọn nên không đủ dữ liệu chấm).
  * Gợi ý đáp án lấy từ file đề nếu còn tồn tại (chỉ dành cho UI giáo viên).
+ *
+ * @param bool $onlyPending true: chỉ lấy câu tự luận CHƯA chấm (dùng cho danh sách chờ chấm).
+ *                          false: lấy mọi câu tự luận (kể cả đã chấm), kèm điểm/nhận xét đã
+ *                          chấm trước đó — dùng cho tính năng tìm & chấm lại khi học sinh khiếu nại.
  */
-function exam_scan_pending_essays(array $allowedSubjects) {
+function exam_scan_essay_submissions(array $allowedSubjects, bool $onlyPending = true) {
     $pendingList = [];
     $sources = [];
+
+    // Bản ghi kết quả thi không lưu class_name, nên tra cứu qua students.json + classes.json
+    // theo mã học sinh để nhóm bài chấm theo lớp cho chính xác.
+    $studentClassMap = [];
+    $studentsData = json_decode(@file_get_contents(__DIR__ . '/../admin/students.json') ?: '[]', true) ?: [];
+    $classesData = json_decode(@file_get_contents(__DIR__ . '/../admin/classes.json') ?: '[]', true) ?: [];
+    $classLookup = [];
+    foreach ($classesData as $cls) {
+        if (isset($cls['id'])) $classLookup[(string)$cls['id']] = (string)($cls['name'] ?? $cls['code'] ?? '');
+    }
+    foreach ($studentsData as $stu) {
+        $code = (string)($stu['code'] ?? '');
+        if ($code === '') continue;
+        $studentClassMap[$code] = $classLookup[(string)($stu['class_id'] ?? '')] ?? '';
+    }
 
     foreach (@glob(__DIR__ . '/../shared/scores/*.json') ?: [] as $f) {
         if (basename($f) === 'student_score.json') continue;
@@ -538,8 +557,12 @@ function exam_scan_pending_essays(array $allowedSubjects) {
         if (!exam_subject_allowed($rec['subject_id'] ?? null, $allowedSubjects)) continue;
 
         $essays = [];
+        $hasPending = false;
         foreach (($rec['question_results'] ?? []) as $qr) {
-            if (($qr['type'] ?? '') !== 'essay' || empty($qr['needs_grading'])) continue;
+            if (($qr['type'] ?? '') !== 'essay') continue;
+            $needsGrading = !empty($qr['needs_grading']);
+            if ($needsGrading) $hasPending = true;
+            if ($onlyPending && !$needsGrading) continue;
             $savedPoints = (float)($qr['points'] ?? ($qr['max_points'] ?? 0));
             $essays[] = [
                 'question_index' => (int)($qr['question_index'] ?? 0),
@@ -548,7 +571,10 @@ function exam_scan_pending_essays(array $allowedSubjects) {
                 'points' => $savedPoints > 0 ? $savedPoints : 1.0,
                 'answer' => (string)($qr['user_answer'] ?? ''),
                 'suggested' => '',
-                'sub_questions' => []
+                'sub_questions' => [],
+                'needs_grading' => $needsGrading,
+                'awarded_points' => $needsGrading ? null : (float)($qr['awarded_points'] ?? 0),
+                'teacher_comment' => (string)($qr['teacher_comment'] ?? '')
             ];
         }
         if (empty($essays)) continue;
@@ -613,7 +639,9 @@ function exam_scan_pending_essays(array $allowedSubjects) {
             'result_id' => (string)($rec['id'] ?? ''),
             'student_code' => (string)($rec['student_code'] ?? ''),
             'student_name' => (string)($rec['student_name'] ?? ''),
-            'class_name' => (string)($rec['class_name'] ?? ''),
+            'class_name' => (string)($rec['class_name'] ?? '') !== ''
+                ? (string)$rec['class_name']
+                : ($studentClassMap[(string)($rec['student_code'] ?? '')] ?? ''),
             'test_name' => (string)($rec['test_name'] ?? ''),
             'exam_id' => (string)$sourceExamId,
             'subject_id' => $rec['subject_id'] ?? null,
@@ -624,7 +652,10 @@ function exam_scan_pending_essays(array $allowedSubjects) {
             'total_questions' => (int)($rec['total_questions'] ?? count($rec['question_results'] ?? [])),
             'total_points' => $examTotalPoints,
             'essay_count' => count($essays),
-            'essays' => $essays
+            'essays' => $essays,
+            'has_pending' => $hasPending,
+            'graded_by' => (string)($rec['graded_by'] ?? ''),
+            'graded_at' => (string)($rec['graded_at'] ?? '')
         ];
     }
 
@@ -632,6 +663,13 @@ function exam_scan_pending_essays(array $allowedSubjects) {
         return strcmp((string)$b['timestamp'], (string)$a['timestamp']);
     });
     return $pendingList;
+}
+
+/**
+ * Tương thích ngược: chỉ các bài còn câu tự luận CHƯA chấm.
+ */
+function exam_scan_pending_essays(array $allowedSubjects) {
+    return exam_scan_essay_submissions($allowedSubjects, true);
 }
 
 /**

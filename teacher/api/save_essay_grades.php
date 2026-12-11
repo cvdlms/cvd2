@@ -5,6 +5,8 @@
  * - Điểm mỗi câu tự luận nằm trong [0, points] của đề (bước 0.25).
  * - Cập nhật bản ghi đầy đủ (file cá nhân hoặc practice_results) rồi tính lại
  *   điểm cuối bằng exam_recompute_after_grading; phản ánh sang student_score.json.
+ * - Cho phép chấm lại câu đã chấm trước đó (không chặn theo needs_grading) để
+ *   hỗ trợ sửa điểm khi học sinh khiếu nại.
  */
 header('Content-Type: application/json');
 
@@ -78,7 +80,7 @@ $update = update_json_data($recordFile, function ($allRecords) use (
         // foreach (((expr) ?? []) as &$qr) ghi vào bản tạm và mất sửa đổi.
         $qrs = $rec['question_results'] ?? [];
         foreach ($qrs as &$qr) {
-            if (($qr['type'] ?? '') !== 'essay' || empty($qr['needs_grading'])) continue;
+            if (($qr['type'] ?? '') !== 'essay') continue;
             $qi = (int)($qr['question_index'] ?? -1);
             if (!isset($cleanGrades[$qi])) continue;
 
