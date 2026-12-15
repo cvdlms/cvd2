@@ -1068,7 +1068,23 @@ $jsQuestions = json_encode(exam_strip_answers($questions), JSON_HEX_TAG | JSON_H
   function tryEnterFullscreen(){
     var el = document.documentElement;
     var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-    if(req){ try{ req.call(el); }catch(e){ /* có thể bị chặn trong khung xem trước (iframe) */ } }
+    if(!req){
+      // Trình duyệt/app (vd: webview Zalo, Messenger) không hỗ trợ Fullscreen API:
+      // không thể ép toàn màn hình, nên phải cảnh báo rõ thay vì âm thầm bỏ qua.
+      registerViolation('Trình duyệt này không hỗ trợ chế độ toàn màn hình. Hãy mở bài thi bằng Chrome/Edge/Safari.');
+      return;
+    }
+    try{
+      var result = req.call(el);
+      if(result && typeof result.catch === 'function'){
+        result.catch(function(){
+          // Trình duyệt từ chối yêu cầu fullscreen (vd: bị chặn bởi chính sách, hoặc trong iframe xem trước).
+          registerViolation('Không thể bật chế độ toàn màn hình. Hãy nhấn nút toàn màn hình để tiếp tục.');
+        });
+      }
+    }catch(e){
+      registerViolation('Không thể bật chế độ toàn màn hình. Hãy nhấn nút toàn màn hình để tiếp tục.');
+    }
   }
 
   function showFsBlockOverlay(){
@@ -1316,7 +1332,7 @@ $jsQuestions = json_encode(exam_strip_answers($questions), JSON_HEX_TAG | JSON_H
     state.screen = 'exam';
     document.getElementById('gate-screen').hidden = true;
     document.getElementById('exam-screen').hidden = false;
-    if(entry !== 'resume'){ tryEnterFullscreen(); }
+    tryEnterFullscreen();
 
     if(cameraStream){
       var pip = document.getElementById('camera-pip');
