@@ -84,6 +84,165 @@ function fmtNums(array $arr): string {
 }
 
 /**
+ * Nhóm các nhãn ý Đúng/Sai dạng "1a","1b","2a","2b" thành "1a,b;2a,b"
+ * (gộp theo câu gốc, nối các ý bằng dấu phẩy, các câu bằng dấu chấm phẩy).
+ */
+function dsGroupLabel(array $nums): string {
+    $groups = [];
+    $order  = [];
+    foreach ($nums as $n) {
+        if (preg_match('/^(\d+)([a-z]*)$/', (string)$n, $m)) {
+            $num = $m[1]; $letter = $m[2];
+        } else {
+            $num = (string)$n; $letter = '';
+        }
+        if (!isset($groups[$num])) { $groups[$num] = []; $order[] = $num; }
+        if ($letter !== '') $groups[$num][] = $letter;
+    }
+    $parts = [];
+    foreach ($order as $num) {
+        $letters = $groups[$num];
+        $parts[] = $num . implode(',', $letters);
+    }
+    return implode(';', $parts);
+}
+
+/**
+ * Định dạng ô số câu/ý kiểu mẫu Bộ GD&ĐT: "2(5,6)" hoặc "4(1a,b;2a,b)" cho Đúng/Sai.
+ * Trả về chuỗi rỗng nếu không có câu/ý nào (ô để trống trong bảng).
+ */
+function fmtCountParen(array $nums, bool $isDs = false): string {
+    if (!count($nums)) return '';
+    $label = $isDs ? dsGroupLabel($nums) : implode(',', $nums);
+    return count($nums) . '(' . $label . ')';
+}
+
+/**
+ * Định dạng phần trăm kiểu Việt Nam (dấu phẩy thập phân), bỏ số 0 thừa: 2.5 -> "2,5", 5.0 -> "5".
+ */
+function fmtPctVi(float $v): string {
+    $v = round($v, 2);
+    if (fmod($v, 1.0) == 0.0) return (string)(int)round($v);
+    return str_replace('.', ',', rtrim(rtrim(number_format($v, 2), '0'), '.'));
+}
+
+/**
+ * Gộp các đơn vị kiến thức liền kề có cùng "Chủ đề" (trường nd) thành từng nhóm,
+ * giữ nguyên thứ tự xuất hiện đầu tiên của mỗi chủ đề (ổn định), để TT/Chủ đề
+ * có thể gộp ô (rowspan) liên tục khi xuất Ma trận / Bản đặc tả.
+ */
+function mtnGroupByChuDe(array $units): array {
+    $order = []; $groups = [];
+    foreach ($units as $u) {
+        $key = $u['nd'] ?? '';
+        if (!isset($groups[$key])) { $groups[$key] = []; $order[] = $key; }
+        $groups[$key][] = $u;
+    }
+    $out = [];
+    foreach ($order as $key) foreach ($groups[$key] as $u) $out[] = $u;
+    return $out;
+}
+
+/**
+ * Tính rowspan cho cột TT/Chủ đề của Ma trận: trả về mảng cùng độ dài $unitData,
+ * giá trị >0 tại dòng đầu mỗi nhóm chủ đề (số dòng cần gộp), 0 tại các dòng tiếp theo.
+ */
+function mtnChuDeSpans(array $unitData): array {
+    $n = count($unitData);
+    $spans = array_fill(0, $n, 0);
+    $i = 0;
+    while ($i < $n) {
+        $j = $i;
+        while ($j < $n && ($unitData[$j]['nd'] ?? '') === ($unitData[$i]['nd'] ?? '')) $j++;
+        $spans[$i] = $j - $i;
+        $i = $j;
+    }
+    return $spans;
+}
+
+/**
+ * Xây danh sách các dòng cho Bản đặc tả: mỗi dòng ứng với 1 (đơn vị, mức độ).
+ * Mức độ VD gộp chung "Vận dụng" + "Vận dụng cao" (không tách, do hệ thống
+ * không lưu riêng số câu cho từng mức con).
+ *
+ * @return array<int, array{u: array, level: string, isUnitFirst: bool, unitRowspan: int, isChuDeFirst: bool, chuDeRowspan: int}>
+ */
+function mtnDacTaRows(array $unitData): array {
+    $n = count($unitData);
+    $unitLevels = [];
+    foreach ($unitData as $u) {
+        $levels = [];
+        if (!empty(getReqText($u['muc'], 'NB'))) $levels[] = 'NB';
+        if (!empty(getReqText($u['muc'], 'TH'))) $levels[] = 'TH';
+        if (!empty(getReqText($u['muc'], 'VD'))) $levels[] = 'VD';
+        if (empty($levels)) $levels[] = 'NB';
+        $unitLevels[] = $levels;
+    }
+
+    $rows = [];
+    $i = 0;
+    while ($i < $n) {
+        $j = $i; $chuDeSubRows = 0;
+        while ($j < $n && ($unitData[$j]['nd'] ?? '') === ($unitData[$i]['nd'] ?? '')) {
+            $chuDeSubRows += count($unitLevels[$j]);
+            $j++;
+        }
+        for ($k = $i; $k < $j; $k++) {
+            foreach ($unitLevels[$k] as $li => $level) {
+                $rows[] = [
+                    'u'            => $unitData[$k],
+                    'level'        => $level,
+                    'isUnitFirst'  => $li === 0,
+                    'unitRowspan'  => count($unitLevels[$k]),
+                    'isChuDeFirst' => ($k === $i && $li === 0),
+                    'chuDeRowspan' => $chuDeSubRows,
+                ];
+            }
+        }
+        $i = $j;
+    }
+    return $rows;
+}
+
+/** Nhãn hiển thị của 1 mức độ trong Bản đặc tả. */
+function dacTaLevelLabel(string $lvl): string {
+    return ['NB' => 'Nhận biết', 'TH' => 'Thông hiểu', 'VD' => 'Vận dụng'][$lvl] ?? $lvl;
+}
+
+/** Cột "Câu" của Bản đặc tả: liệt kê câu/ý theo từng loại (TN/ĐS/TL) ứng với 1 mức độ. */
+function dacTaCauLines(array $u, string $lvl): array {
+    $map = [
+        'NB' => ['tnkq_nb_nums', 'ds_nb_nums', 'tl_nb_nums'],
+        'TH' => ['tnkq_th_nums', 'ds_th_nums', 'tl_th_nums'],
+        'VD' => ['tnkq_vd_nums', 'ds_vd_nums', 'tl_vd_nums'],
+    ];
+    [$tk, $dk, $lk] = $map[$lvl];
+    $lines = [];
+    if (!empty($u[$tk])) $lines[] = 'TN: ' . implode(', ', $u[$tk]);
+    if (!empty($u[$dk])) $lines[] = 'ĐS: ' . dsGroupLabel($u[$dk]);
+    if (!empty($u[$lk])) $lines[] = 'TL: ' . implode(', ', $u[$lk]);
+    return $lines;
+}
+
+/** Số câu/ý (không có ngoặc) của 1 (đơn vị, mức độ, loại) cho các ô nhỏ Biết/Hiểu/VD. */
+function dacTaCount(array $u, string $lvl, string $type): string {
+    $field = match (true) {
+        $type === 'tnkq' && $lvl === 'NB' => 'u_tnkq_nb',
+        $type === 'tnkq' && $lvl === 'TH' => 'u_tnkq_th',
+        $type === 'tnkq' && $lvl === 'VD' => 'u_tnkq_vd',
+        $type === 'ds'   && $lvl === 'NB' => 'u_ds_nb',
+        $type === 'ds'   && $lvl === 'TH' => 'u_ds_th',
+        $type === 'ds'   && $lvl === 'VD' => 'u_ds_vd',
+        $type === 'tl'   && $lvl === 'NB' => 'u_tl_nb',
+        $type === 'tl'   && $lvl === 'TH' => 'u_tl_th',
+        $type === 'tl'   && $lvl === 'VD' => 'u_tl_vd',
+        default => null,
+    };
+    $v = $field ? (int)($u[$field] ?? 0) : 0;
+    return $v > 0 ? (string)$v : '';
+}
+
+/**
  * Chia $total ý của MỘT đơn vị thành $groups câu Đúng/Sai (kích thước gần đều nhau).
  * Ý được xếp theo thứ tự Biết -> Hiểu -> VD nên mỗi câu sẽ gom được mức phù hợp.
  *

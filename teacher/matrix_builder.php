@@ -393,6 +393,8 @@ include '../includes/teacher_header.php';
                             <button class="btn-reset-ov" onclick="resetOverride()">↺ Khôi phục tự động</button>
                             <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportWord('all')" style="margin-left:8px">📄 Xuất Word ngay</button>
                             <button class="mtn-btn mtn-btn-exam mtn-btn-sm" onclick="exportExam()">🎯 Xuất đề thi (2 đề)</button>
+                            <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportChamDapAn('cham')">✅ Hướng dẫn chấm</button>
+                            <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportChamDapAn('dapan')">🔑 Đáp án</button>
                         </div>
                     </div>
                 </div><!-- /tab-input -->
@@ -456,6 +458,8 @@ include '../includes/teacher_header.php';
                             <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportWord('matran')">Ma trận</button>
                             <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportWord('dacta')">Đặc tả</button>
                             <button class="mtn-btn mtn-btn-exam" onclick="exportExam()">🎯 Xuất đề thi (2 đề)</button>
+                            <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportChamDapAn('cham')">✅ Hướng dẫn chấm</button>
+                            <button class="mtn-btn mtn-btn-word mtn-btn-sm" onclick="exportChamDapAn('dapan')">🔑 Đáp án</button>
                             <button class="mtn-btn mtn-btn-ol mtn-btn-sm" onclick="window.print()">🖨️ In</button>
                         </div>
                         <div class="mtn-card">
@@ -630,6 +634,8 @@ async function downloadPost(url, fd){
       toast(j.error || 'Không thể tạo đề thi.', 'err'); return;
     }
     if (!res.ok) { toast('Lỗi máy chủ (' + res.status + ').', 'err'); return; }
+    const examId = res.headers.get('x-exam-id');
+    if (examId) window._lastExamId = examId;
     const blob = await res.blob();
     const cd = res.headers.get('content-disposition') || '';
     let name = 'DeThi.docx'; const m = cd.match(/filename="?([^";]+)"?/i); if (m) name = m[1];
@@ -637,6 +643,28 @@ async function downloadPost(url, fd){
     a.href = u; a.download = name; document.body.appendChild(a); a.click();
     document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 4000);
     toast('✔ Đã tạo đề thi (2 đề)!', 'success');
+  } catch(e){ toast('Lỗi kết nối: ' + e.message, 'err'); }
+}
+async function exportChamDapAn(kind){
+  if(!window._lastExamId){ toast('Hãy nhấn "🎯 Xuất đề thi" trước để tạo đề, sau đó mới xuất Hướng dẫn chấm / Đáp án.', 'warn'); return; }
+  const url = (kind === 'cham' ? API+'export_cham.php' : API+'export_dapan.php') + '?exam_id=' + encodeURIComponent(window._lastExamId);
+  toast('⏳ Đang tạo file, vui lòng đợi...', 'info');
+  try {
+    const res = await fetch(url);
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const j = await res.json().catch(()=>({}));
+      toast(j.error || 'Không thể tạo file.', 'err'); return;
+    }
+    if (!res.ok) { toast('Lỗi máy chủ (' + res.status + ').', 'err'); return; }
+    const blob = await res.blob();
+    const cd = res.headers.get('content-disposition') || '';
+    let name = (kind === 'cham' ? 'HuongDanCham.docx' : 'DapAn.docx');
+    const m = cd.match(/filename="?([^";]+)"?/i); if (m) name = m[1];
+    const a = document.createElement('a'); const u = URL.createObjectURL(blob);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click();
+    document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(u), 4000);
+    toast('✔ Đã tạo file!', 'success');
   } catch(e){ toast('Lỗi kết nối: ' + e.message, 'err'); }
 }
 async function populateUnits() {
@@ -775,87 +803,192 @@ function buildFormData(action, includeOverride=false) {
 function renderPreview(unitData, ctx, meta) {
   document.getElementById('output_empty').style.display='none';
   document.getElementById('output_content').style.display='';
-  const { tnkq_per_q, ds_pt_per_item, pts_ds, pts_tl, tl_num, pct_nb, pct_th, pct_vd, pts_tnkq, total_pts, tl_per_q, tnkq_total_q, ds_num } = ctx;
+  const { tnkq_per_q, ds_pt_per_item, tl_per_q } = ctx;
   document.getElementById('preview_subtitle').textContent =
     `${meta.school}  |  Môn: ${meta.subject}  |  Lớp ${meta.grade}  |  ${meta.examType} ${meta.semester} – ${meta.year}  |  ${meta.duration} phút`;
+
+  // ── MA TRẬN (giống mẫu Bộ GD&ĐT: TT + Chủ đề gộp ô, 9 ô đếm "n(câu,câu)", Tổng, Tỉ lệ %) ──
+  const spans = mtnChuDeSpans(unitData);
   let tot = {tnb:0,tth:0,tvd:0,dnb:0,dth:0,dvd:0,lnb:0,lth:0,lvd:0};
-  let rows = unitData.map(u => {
-    const nb=u.u_tnkq_nb*tnkq_per_q+u.u_ds_nb*ds_pt_per_item+u.u_tl_nb*tl_per_q;
-    const th=u.u_tnkq_th*tnkq_per_q+u.u_ds_th*ds_pt_per_item+u.u_tl_th*tl_per_q;
-    const vd=u.u_tnkq_vd*tnkq_per_q+u.u_ds_vd*ds_pt_per_item+u.u_tl_vd*tl_per_q;
+  unitData.forEach(u => {
     tot.tnb+=u.u_tnkq_nb;tot.tth+=u.u_tnkq_th;tot.tvd+=u.u_tnkq_vd;
     tot.dnb+=u.u_ds_nb;tot.dth+=u.u_ds_th;tot.dvd+=u.u_ds_vd;
     tot.lnb+=u.u_tl_nb;tot.lth+=u.u_tl_th;tot.lvd+=u.u_tl_vd;
-    return `<tr>
-      <td class="row-head">${escHtml(u.nd)}<br><small style="font-weight:400">${escHtml(u.dv)} (${u.tiet} tiết)</small></td>
-      <td>${fn(u.tnkq_nb_nums)}</td><td>${fn(u.tnkq_th_nums)}</td><td>${fn(u.tnkq_vd_nums)}</td>
-      <td>${fn(u.ds_nb_nums)}</td><td>${fn(u.ds_th_nums)}</td><td>${fn(u.ds_vd_nums)}</td>
-      <td>${fn(u.tl_nb_nums)}</td><td>${fn(u.tl_th_nums)}</td><td>${fn(u.tl_vd_nums)}</td>
-      <td><b>${fp(nb)}đ</b></td><td><b>${fp(th)}đ</b></td><td><b>${fp(vd)}đ</b></td>
-      <td><b>${fp(nb+th+vd)}đ</b></td><td><b>${Math.round(u.ratio*100)}%</b></td>
-    </tr>`;
-  }).join('');
+  });
+  const ptsTNKQ=(tot.tnb+tot.tth+tot.tvd)*tnkq_per_q, ptsDS=(tot.dnb+tot.dth+tot.dvd)*ds_pt_per_item, ptsTL=(tot.lnb+tot.lth+tot.lvd)*tl_per_q;
+  const grand=ptsTNKQ+ptsDS+ptsTL;
   const nb_s=tot.tnb*tnkq_per_q+tot.dnb*ds_pt_per_item+tot.lnb*tl_per_q;
   const th_s=tot.tth*tnkq_per_q+tot.dth*ds_pt_per_item+tot.lth*tl_per_q;
   const vd_s=tot.tvd*tnkq_per_q+tot.dvd*ds_pt_per_item+tot.lvd*tl_per_q;
-  const grand=nb_s+th_s+vd_s;
-  const rNb=Math.round(nb_s/grand*100),rTh=Math.round(th_s/grand*100),rVd=100-rNb-rTh;
-  const pTNKQ=Math.round((tot.tnb+tot.tth+tot.tvd)*tnkq_per_q/grand*100);
-  const pDS=Math.round((tot.dnb+tot.dth+tot.dvd)*ds_pt_per_item/grand*100);
-  const pTL=100-pTNKQ-pDS;
+
+  let ttCounter = 0;
+  let rows = unitData.map((u,i) => {
+    const sumB=u.u_tnkq_nb+u.u_ds_nb+u.u_tl_nb, sumH=u.u_tnkq_th+u.u_ds_th+u.u_tl_th, sumV=u.u_tnkq_vd+u.u_ds_vd+u.u_tl_vd;
+    const pts=(u.u_tnkq_nb+u.u_tnkq_th+u.u_tnkq_vd)*tnkq_per_q+(u.u_ds_nb+u.u_ds_th+u.u_ds_vd)*ds_pt_per_item+(u.u_tl_nb+u.u_tl_th+u.u_tl_vd)*tl_per_q;
+    const pct = grand>0 ? pts/grand*100 : 0;
+    let lead = '';
+    if (spans[i] > 0) {
+      ttCounter++;
+      lead = `<td class="row-head" rowspan="${spans[i]}">${ttCounter}</td><td class="row-head" rowspan="${spans[i]}" style="text-align:left">${escHtml(u.nd)}</td>`;
+    }
+    return `<tr>${lead}
+      <td style="text-align:left">${escHtml(u.dv)}</td>
+      <td>${escHtml(fmtCountParen(u.tnkq_nb_nums))}</td><td>${escHtml(fmtCountParen(u.tnkq_th_nums))}</td><td>${escHtml(fmtCountParen(u.tnkq_vd_nums))}</td>
+      <td>${escHtml(fmtCountParen(u.ds_nb_nums,true))}</td><td>${escHtml(fmtCountParen(u.ds_th_nums,true))}</td><td>${escHtml(fmtCountParen(u.ds_vd_nums,true))}</td>
+      <td>${escHtml(fmtCountParen(u.tl_nb_nums))}</td><td>${escHtml(fmtCountParen(u.tl_th_nums))}</td><td>${escHtml(fmtCountParen(u.tl_vd_nums))}</td>
+      <td><b>${sumB||''}</b></td><td><b>${sumH||''}</b></td><td><b>${sumV||''}</b></td>
+      <td><b>${fmtPctVi(pct)}</b></td>
+    </tr>`;
+  }).join('');
+
+  const pTNKQ=grand>0?Math.round(ptsTNKQ/grand*100):0, pDS=grand>0?Math.round(ptsDS/grand*100):0, pTL=100-pTNKQ-pDS;
+  const pNb=grand>0?Math.round(nb_s/grand*100):0, pTh=grand>0?Math.round(th_s/grand*100):0, pVd=100-pNb-pTh;
+
   document.getElementById('preview_matran').innerHTML = `
   <table class="out-table">
     <thead>
-      <tr><th class="hdr-main" rowspan="2">Chủ đề / Đơn vị (tiết)</th>
-        <th class="hdr-main" colspan="3">TNKQ nhiều lựa chọn (${tnkq_total_q}c × ${fp(tnkq_per_q)}đ)</th>
-        <th class="hdr-main" colspan="3">TNKQ Đúng/Sai (${ds_num}c × ${fp(ds_pt_per_item)}đ/ý)</th>
-        <th class="hdr-main" colspan="3">Tự luận (${tl_num}c × ${fp(tl_per_q)}đ)</th>
-        <th class="hdr-main" colspan="3">Tổng điểm theo mức</th>
-        <th class="hdr-main" rowspan="2">Tổng điểm</th><th class="hdr-main" rowspan="2">Tỉ lệ %</th></tr>
+      <tr><th class="hdr-main" rowspan="4">TT</th><th class="hdr-main" rowspan="4">Chương/<br>chủ đề</th><th class="hdr-main" rowspan="4">Nội dung/đơn vị kiến thức</th>
+        <th class="hdr-main" colspan="12">Mức độ đánh giá</th>
+        <th class="hdr-main" rowspan="4">Tỉ lệ<br>% điểm</th></tr>
+      <tr><th class="hdr-main" colspan="6">TNKQ</th><th class="hdr-main" colspan="3">Tự luận</th><th class="hdr-main" colspan="3">Tổng</th></tr>
+      <tr><th class="hdr-main" colspan="3">Nhiều lựa chọn</th><th class="hdr-main" colspan="3">Đúng - Sai</th></tr>
       <tr><th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th>
           <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th>
           <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th>
           <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th></tr>
     </thead>
     <tbody>${rows}
-      <tr class="total-row"><td class="row-head">Tổng số câu/ý</td>
-        <td>${tot.tnb}c</td><td>${tot.tth}c</td><td>${tot.tvd}c</td>
-        <td>${tot.dnb}ý</td><td>${tot.dth}ý</td><td>${tot.dvd}ý</td>
-        <td>${tot.lnb}c</td><td>${tot.lth}c</td><td>${tot.lvd}c</td>
-        <td>${fp(nb_s)}đ</td><td>${fp(th_s)}đ</td><td>${fp(vd_s)}đ</td>
-        <td>${fp(grand)}đ</td><td></td></tr>
-      <tr class="pts-row"><td class="row-head">Tổng điểm</td>
-        <td colspan="3">${fp((tot.tnb+tot.tth+tot.tvd)*tnkq_per_q)}đ</td>
-        <td colspan="3">${fp((tot.dnb+tot.dth+tot.dvd)*ds_pt_per_item)}đ</td>
-        <td colspan="3">${fp((tot.lnb+tot.lth+tot.lvd)*tl_per_q)}đ</td>
-        <td>${fp(nb_s)}đ</td><td>${fp(th_s)}đ</td><td>${fp(vd_s)}đ</td>
-        <td>${fp(grand)}đ</td><td></td></tr>
-      <tr class="pct-row"><td class="row-head">Tỉ lệ %</td>
+      <tr class="total-row"><td class="row-head" colspan="3">Tổng số câu/ý</td>
+        <td>${tot.tnb||''}</td><td>${tot.tth||''}</td><td>${tot.tvd||''}</td>
+        <td>${tot.dnb||''}</td><td>${tot.dth||''}</td><td>${tot.dvd||''}</td>
+        <td>${tot.lnb||''}</td><td>${tot.lth||''}</td><td>${tot.lvd||''}</td>
+        <td>${(tot.tnb+tot.dnb+tot.lnb)||''}</td><td>${(tot.tth+tot.dth+tot.lth)||''}</td><td>${(tot.tvd+tot.dvd+tot.lvd)||''}</td>
+        <td></td></tr>
+      <tr class="pts-row"><td class="row-head" colspan="3">Tổng số điểm</td>
+        <td>${fp(tot.tnb*tnkq_per_q)}</td><td>${fp(tot.tth*tnkq_per_q)}</td><td>${fp(tot.tvd*tnkq_per_q)}</td>
+        <td>${fp(tot.dnb*ds_pt_per_item)}</td><td>${fp(tot.dth*ds_pt_per_item)}</td><td>${fp(tot.dvd*ds_pt_per_item)}</td>
+        <td>${fp(tot.lnb*tl_per_q)}</td><td>${fp(tot.lth*tl_per_q)}</td><td>${fp(tot.lvd*tl_per_q)}</td>
+        <td>${fp(nb_s)}</td><td>${fp(th_s)}</td><td>${fp(vd_s)}</td>
+        <td>${fp(grand)}</td></tr>
+      <tr class="pct-row"><td class="row-head" colspan="3">Tỉ lệ %</td>
         <td colspan="3">${pTNKQ}%</td><td colspan="3">${pDS}%</td><td colspan="3">${pTL}%</td>
-        <td>${rNb}%</td><td>${rTh}%</td><td>${rVd}%</td><td>100%</td><td></td></tr>
+        <td>${pNb}%</td><td>${pTh}%</td><td>${pVd}%</td><td>100%</td></tr>
     </tbody></table>`;
-  const dtRows = unitData.map(u => {
-    const nb=reqText(u.muc,'NB'),th=reqText(u.muc,'TH'),vd=reqText(u.muc,'VD');
-    const parts=[];
-    if(nb.length) parts.push('<b>Nhận biết:</b><br>'+nb.map(r=>'– '+escHtml(r)).join('<br>'));
-    if(th.length) parts.push('<b>Thông hiểu:</b><br>'+th.map(r=>'– '+escHtml(r)).join('<br>'));
-    if(vd.length) parts.push('<b>Vận dụng:</b><br>'+vd.map(r=>'– '+escHtml(r)).join('<br>'));
-    return `<tr><td style="text-align:left">${escHtml(u.nd)}</td><td style="text-align:left">${escHtml(u.dv)}</td>
-    <td style="text-align:left;font-size:10px;line-height:1.5">${parts.join('<br>')}</td>
-    <td>${u.u_tnkq_nb||''}</td><td>${u.u_tnkq_th||''}</td><td>${u.u_tnkq_vd||''}</td>
-    <td>${u.u_ds_nb||''}</td><td>${u.u_ds_th||''}</td><td>${u.u_ds_vd||''}</td>
-    <td>${u.u_tl_nb||''}</td><td>${u.u_tl_th||''}</td><td>${u.u_tl_vd||''}</td></tr>`;
+
+  // ── BẢN ĐẶC TẢ (giống mẫu: 1 dòng / (đơn vị, mức độ) + cột Câu) ──
+  const dtRowsData = mtnDacTaRows(unitData);
+  let ttCounter2 = 0;
+  const dtRows = dtRowsData.map(r => {
+    const u = r.u, lvl = r.level;
+    let lead = '';
+    if (r.isChuDeFirst) {
+      ttCounter2++;
+      lead = `<td class="row-head" rowspan="${r.chuDeRowspan}">${ttCounter2}</td><td class="row-head" rowspan="${r.chuDeRowspan}" style="text-align:left">${escHtml(u.nd)}</td>`;
+    }
+    const dvCell = r.isUnitFirst ? `<td style="text-align:left" rowspan="${r.unitRowspan}">${escHtml(u.dv)}</td>` : '';
+    const reqs = reqText(u.muc, lvl);
+    const yc = `<b>${escHtml(dacTaLevelLabel(lvl))}:</b>` + (reqs.length ? '<br>' + reqs.map(x=>'– '+escHtml(x)).join('<br>') : '');
+    const cauLines = dacTaCauLines(u, lvl).map(escHtml).join('<br>');
+    const cols = ['tnkq','ds','tl'].flatMap(type => ['NB','TH','VD'].map(colLvl => colLvl===lvl ? dacTaCount(u,lvl,type) : ''));
+    return `<tr>${lead}${dvCell}
+      <td style="text-align:left;font-size:10px;line-height:1.5">${yc}</td>
+      <td style="font-size:10px;line-height:1.5">${cauLines}</td>
+      ${cols.map(c=>`<td>${c}</td>`).join('')}
+    </tr>`;
   }).join('');
   document.getElementById('preview_dacta').innerHTML = `
   <table class="out-table">
     <thead>
-      <tr><th class="hdr-main" rowspan="2">Chương/Chủ đề</th><th class="hdr-main" rowspan="2">Đơn vị kiến thức</th><th class="hdr-main" rowspan="2">Yêu cầu cần đạt</th>
-        <th class="hdr-main" colspan="3">TNKQ nhiều lựa chọn</th><th class="hdr-main" colspan="3">TNKQ Đúng/Sai</th><th class="hdr-main" colspan="3">Tự luận</th></tr>
+      <tr><th class="hdr-main" rowspan="4">TT</th><th class="hdr-main" rowspan="4">Chủ đề/Chương</th><th class="hdr-main" rowspan="4">Nội dung/đơn vị kiến thức</th><th class="hdr-main" rowspan="4">Yêu cầu cần đạt</th><th class="hdr-main" rowspan="4">Câu</th>
+        <th class="hdr-main" colspan="9">Số câu hỏi ở các mức độ đánh giá</th></tr>
+      <tr><th class="hdr-main" colspan="6">TNKQ</th><th class="hdr-main" colspan="3" rowspan="2">Tự luận</th></tr>
+      <tr><th class="hdr-main" colspan="3">Nhiều lựa chọn</th><th class="hdr-main" colspan="3">Đúng - Sai</th></tr>
       <tr><th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th>
           <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th>
-          <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">VD</th></tr>
+          <th class="hdr-sub">Biết</th><th class="hdr-sub">Hiểu</th><th class="hdr-sub">Vận dụng</th></tr>
     </thead><tbody>${dtRows}</tbody></table>`;
   renderOverrideTable(unitData);
+}
+
+// ── Helpers mirroring calculator.php (fmtCountParen/dsGroupLabel/fmtPctVi/mtnChuDeSpans/mtnDacTaRows) ──
+function dsGroupLabel(nums) {
+  const groups = {}, order = [];
+  (nums||[]).forEach(n => {
+    const m = String(n).match(/^(\d+)([a-z]*)$/);
+    const num = m ? m[1] : String(n), letter = m ? m[2] : '';
+    if (!(num in groups)) { groups[num] = []; order.push(num); }
+    if (letter !== '') groups[num].push(letter);
+  });
+  return order.map(num => num + groups[num].join(',')).join(';');
+}
+function fmtCountParen(nums, isDs) {
+  nums = nums || [];
+  if (!nums.length) return '';
+  const label = isDs ? dsGroupLabel(nums) : nums.join(',');
+  return nums.length + '(' + label + ')';
+}
+function fmtPctVi(v) {
+  v = Math.round(v*100)/100;
+  if (v % 1 === 0) return String(Math.round(v));
+  return v.toFixed(2).replace(/0+$/,'').replace(/\.$/,'').replace('.',',');
+}
+function mtnChuDeSpans(unitData) {
+  const n = unitData.length, spans = new Array(n).fill(0);
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j < n && (unitData[j].nd||'') === (unitData[i].nd||'')) j++;
+    spans[i] = j - i;
+    i = j;
+  }
+  return spans;
+}
+function mtnDacTaRows(unitData) {
+  const n = unitData.length;
+  const unitLevels = unitData.map(u => {
+    const levels = [];
+    if (reqText(u.muc,'NB').length) levels.push('NB');
+    if (reqText(u.muc,'TH').length) levels.push('TH');
+    if (reqText(u.muc,'VD').length) levels.push('VD');
+    if (!levels.length) levels.push('NB');
+    return levels;
+  });
+  const rows = [];
+  let i = 0;
+  while (i < n) {
+    let j = i, chuDeSubRows = 0;
+    while (j < n && (unitData[j].nd||'') === (unitData[i].nd||'')) { chuDeSubRows += unitLevels[j].length; j++; }
+    for (let k = i; k < j; k++) {
+      unitLevels[k].forEach((level, li) => {
+        rows.push({
+          u: unitData[k], level,
+          isUnitFirst: li === 0, unitRowspan: unitLevels[k].length,
+          isChuDeFirst: (k === i && li === 0), chuDeRowspan: chuDeSubRows,
+        });
+      });
+    }
+    i = j;
+  }
+  return rows;
+}
+function dacTaLevelLabel(lvl) { return {NB:'Nhận biết',TH:'Thông hiểu',VD:'Vận dụng'}[lvl] || lvl; }
+function dacTaCauLines(u, lvl) {
+  const map = {NB:['tnkq_nb_nums','ds_nb_nums','tl_nb_nums'], TH:['tnkq_th_nums','ds_th_nums','tl_th_nums'], VD:['tnkq_vd_nums','ds_vd_nums','tl_vd_nums']};
+  const [tk,dk,lk] = map[lvl];
+  const lines = [];
+  if ((u[tk]||[]).length) lines.push('TN: ' + u[tk].join(', '));
+  if ((u[dk]||[]).length) lines.push('ĐS: ' + dsGroupLabel(u[dk]));
+  if ((u[lk]||[]).length) lines.push('TL: ' + u[lk].join(', '));
+  return lines;
+}
+function dacTaCount(u, lvl, type) {
+  const field = {
+    tnkq: {NB:'u_tnkq_nb',TH:'u_tnkq_th',VD:'u_tnkq_vd'},
+    ds:   {NB:'u_ds_nb',  TH:'u_ds_th',  VD:'u_ds_vd'},
+    tl:   {NB:'u_tl_nb',  TH:'u_tl_th',  VD:'u_tl_vd'},
+  }[type]?.[lvl];
+  const v = field ? (u[field]||0) : 0;
+  return v > 0 ? String(v) : '';
 }
 
 // ── OVERRIDE TABLE ─────────────────────────────────────────────────────────

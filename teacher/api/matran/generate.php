@@ -58,6 +58,8 @@ $units    = json_decode($unitsRaw, true);
 if (!is_array($units) || count($units) === 0) {
     jsonError('Chưa có đơn vị kiến thức. Vui lòng thêm ít nhất 2 đơn vị.');
 }
+// Gộp các đơn vị cùng chủ đề lại gần nhau để Ma trận/Đặc tả có thể gộp ô TT/Chủ đề (giống mẫu Bộ GD&ĐT)
+$units = mtnGroupByChuDe($units);
 
 $cfg = [
     'tnkq_num' => (int)($_POST['tnkq_num'] ?? DEFAULT_TNKQ_NUM),

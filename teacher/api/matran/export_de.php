@@ -59,6 +59,7 @@ $units = json_decode($_POST['units'] ?? '[]', true);
 if (!is_array($units) || count($units) < 2) {
     jsonFail('Cần ít nhất 2 đơn vị kiến thức trong ma trận.');
 }
+$units = mtnGroupByChuDe($units);
 
 $bankGrade    = preg_replace('/[^0-9]/', '', $_POST['bank_grade'] ?? '');
 $bankSubject  = (int)($_POST['bank_subject_id'] ?? 0);
@@ -188,6 +189,8 @@ if (!is_dir($examsDir)) @mkdir($examsDir, 0755, true);
 require_once __DIR__ . '/exam_exporter.php';
 
 while (ob_get_level()) ob_end_clean();
+header('X-Exam-Id: ' . $examId);
+header('Access-Control-Expose-Headers: X-Exam-Id');
 
 try {
     exportExamPaper([

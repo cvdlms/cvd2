@@ -153,7 +153,9 @@ function examDsLetters(array $part2): string {
 }
 
 /**
- * Ghi phần câu hỏi (PHẦN I/II/III) của một mã đề vào container.
+ * Ghi phần câu hỏi (I/II/III) của một mã đề vào container, theo đúng cách trình bày
+ * của mẫu Bộ GD&ĐT: không có từ "PHẦN", và câu Đúng/Sai trình bày bằng bảng
+ * Nội dung | Đúng | Sai (học sinh tự đánh dấu X), không viết liền thành văn bản.
  */
 function examRenderQuestions(AbstractContainer $c, array $variant): void {
     $st = examStyles();
@@ -163,8 +165,8 @@ function examRenderQuestions(AbstractContainer $c, array $variant): void {
 
     if (!empty($part1)) {
         $roman = $romanNumerals[$partIdx++];
-        $c->addText("PHẦN {$roman}. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN (" . examCalcPts($part1) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 40]);
-        $c->addText("Học sinh trả lời từ câu 1 đến câu " . count($part1) . ", mỗi câu chỉ chọn một phương án.", $st['italic'], ['spaceAfter' => 80]);
+        $c->addText("{$roman}. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN (" . examCalcPts($part1) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 40]);
+        $c->addText("Thí sinh trả lời từ câu 1 đến câu " . count($part1) . ". Mỗi câu hỏi thí sinh chỉ chọn một phương án.", $st['italic'], ['spaceAfter' => 80]);
         foreach ($part1 as $idx => $q) {
             $n = $idx + 1;
             $c->addText("Câu {$n}: " . examText($q['question'] ?? ''), $st['bold'], ['spaceAfter' => 30]);
@@ -179,15 +181,23 @@ function examRenderQuestions(AbstractContainer $c, array $variant): void {
 
     if (!empty($part2)) {
         $roman = $romanNumerals[$partIdx++];
-        $c->addText("PHẦN {$roman}. TRẮC NGHIỆM ĐÚNG SAI (" . examCalcPts($part2) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 40]);
-        $c->addText("Trong mỗi ý " . examDsLetters($part2) . " ở mỗi câu, học sinh ghi Đúng hoặc Sai.", $st['italic'], ['spaceAfter' => 80]);
+        $c->addText("{$roman}. TRẮC NGHIỆM ĐÚNG/SAI (" . examCalcPts($part2) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 40]);
+        $c->addText("Thí sinh trả lời từ câu 1 đến câu " . count($part2) . ". Trong mỗi ý " . examDsLetters($part2) . " ở mỗi câu, thí sinh chọn đúng hoặc sai (đánh dấu X vào cột tương ứng).", $st['italic'], ['spaceAfter' => 80]);
         foreach ($part2 as $idx => $q) {
             $n = $idx + 1;
             $c->addText("Câu {$n}: " . examText($q['question'] ?? ''), $st['bold'], ['spaceAfter' => 30]);
             if (!empty($q['items']) && is_array($q['items'])) {
+                $tbl = $c->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+                $tbl->addRow();
+                $tbl->addCell(7000)->addText('Nội dung', $st['bold'], ['alignment' => 'center']);
+                $tbl->addCell(1500)->addText('Đúng', $st['bold'], ['alignment' => 'center']);
+                $tbl->addCell(1500)->addText('Sai', $st['bold'], ['alignment' => 'center']);
                 foreach ($q['items'] as $ii => $item) {
                     $lbl = $item['label'] ?? chr(97 + $ii);
-                    $c->addText('     ' . examEsc((string)$lbl) . ') ' . examText($item['statement'] ?? $item['text'] ?? ''), $st['normal'], ['spaceAfter' => 20]);
+                    $tbl->addRow();
+                    $tbl->addCell(7000)->addText(examEsc((string)$lbl) . ') ' . examText($item['statement'] ?? $item['text'] ?? ''), $st['normal']);
+                    $tbl->addCell(1500)->addText('', $st['normal']);
+                    $tbl->addCell(1500)->addText('', $st['normal']);
                 }
             }
             $c->addText('', $st['normal'], ['spaceAfter' => 50]);
@@ -196,13 +206,44 @@ function examRenderQuestions(AbstractContainer $c, array $variant): void {
 
     if (!empty($part3)) {
         $roman = $romanNumerals[$partIdx++];
-        $c->addText("PHẦN {$roman}. TỰ LUẬN (" . examCalcPts($part3) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 80]);
+        $c->addText("{$roman}. TỰ LUẬN (" . examCalcPts($part3) . " điểm)", $st['heading'], ['spaceBefore' => 120, 'spaceAfter' => 80]);
         foreach ($part3 as $idx => $q) {
             $n = $idx + 1;
             $c->addText("Câu {$n} (" . ($q['points'] ?? '') . " điểm): " . examText($q['question'] ?? ''), $st['bold'], ['spaceAfter' => 40]);
             $c->addText('', $st['normal'], ['spaceAfter' => 60]);
         }
     }
+}
+
+/**
+ * Bảng tiêu đề đầu mỗi mã đề, giống mẫu Bộ GD&ĐT: 2 cột x 3 dòng
+ * (Trường/tiêu đề đề thi | Điểm-Lời nhận xét | Họ tên-Lớp - Mã đề).
+ */
+function examRenderHeaderTable($section, array $exam, string $label, int $pageCount = 1): void {
+    $st = examStyles();
+    $small = ['name' => 'Times New Roman', 'size' => 11];
+    $smallItalic = ['name' => 'Times New Roman', 'size' => 11, 'italic' => true];
+
+    $tbl = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+
+    $tbl->addRow();
+    $c1 = $tbl->addCell(4500);
+    $c1->addText(examEsc(mb_strtoupper((string)($exam['school'] ?? 'THCS'), 'UTF-8')), $small, ['alignment' => 'center']);
+    $c1->addText('(Đề thi có ' . (int)$pageCount . ' trang)', $smallItalic, ['alignment' => 'center']);
+    $c2 = $tbl->addCell(5500);
+    $c2->addText(examEsc(mb_strtoupper(($exam['examType'] ?? 'KIỂM TRA') . ' - MÔN: ' . ($exam['subject'] ?? ''), 'UTF-8')), $st['bold'], ['alignment' => 'center']);
+    $c2->addText('Năm học ' . examEsc((string)($exam['year'] ?? '')) . ' - ' . examEsc((string)($exam['semester'] ?? '')), $small, ['alignment' => 'center']);
+    $c2->addText('Thời gian làm bài: ' . examEsc((string)($exam['duration'] ?? '45')) . ' phút (không kể thời gian phát đề)', $small, ['alignment' => 'center']);
+
+    $tbl->addRow();
+    $tbl->addCell(4500)->addText('Điểm (Số và chữ)', $small, ['alignment' => 'center']);
+    $tbl->addCell(5500)->addText('Lời nhận xét của giáo viên', $small, ['alignment' => 'center']);
+
+    $tbl->addRow();
+    $tbl->addCell(4500)->addText('Họ và tên học sinh: ...................................... Lớp: ' . examEsc((string)($exam['grade'] ?? '')) . '......', $small);
+    $tbl->addCell(5500)->addText('Đề ' . examEsc((string)$label), $st['bold'], ['alignment' => 'center']);
+
+    $section->addText('', $st['normal'], ['spaceAfter' => 80]);
 }
 
 /**
@@ -470,162 +511,18 @@ function exportExamPaperDirect(array $exam) {
         'marginRight'  => 1100,
     ]);
 
-    $titleStyle   = ['name' => 'Times New Roman', 'size' => 15, 'bold' => true];
-    $headingStyle = ['name' => 'Times New Roman', 'size' => 13, 'bold' => true];
-    $normalStyle  = ['name' => 'Times New Roman', 'size' => 13];
-    $boldStyle    = ['name' => 'Times New Roman', 'size' => 13, 'bold' => true];
-    $italicStyle  = ['name' => 'Times New Roman', 'size' => 12, 'italic' => true];
-    $viet           = ['name' => 'Times New Roman', 'size' => 12];
-
-    $romanNumerals = ['I', 'II', 'III', 'IV', 'V'];
+    $normalStyle = ['name' => 'Times New Roman', 'size' => 13];
+    $viet        = ['name' => 'Times New Roman', 'size' => 12];
 
     $variants = $exam['variants'] ?? [];
     $lastVariant = count($variants) - 1;
 
     foreach ($variants as $vIdx => $variant) {
         $label = $variant['variant'] ?? chr(65 + $vIdx);
-        $questions = $variant['questions'] ?? [];
 
-        // Phân loại phần
-        $part1 = $part2 = $part3 = [];
-        foreach ($questions as $q) {
-            $t = $q['question_type'] ?? '';
-            if ($t === 'DS') $part2[] = $q;
-            elseif ($t === 'TL') $part3[] = $q;
-            else $part1[] = $q;
-        }
-
-        $calcPts = function ($list) {
-            $pts = 0.0;
-            foreach ($list as $q) {
-                if (isset($q['points']) && is_numeric($q['points'])) $pts += (float)$q['points'];
-            }
-            return round($pts, 2);
-        };
-
-        // ── Header đề ──────────────────────────────────────────────
-        $section->addText('TRƯỜNG ' . examEsc(mb_strtoupper((string)($exam['school'] ?? 'THCS'), 'UTF-8')), $normalStyle, ['alignment' => 'left']);
-        $section->addText(
-            examEsc(mb_strtoupper(($exam['examType'] ?? 'KIỂM TRA') . ' - MÔN ' . ($exam['subject'] ?? ''), 'UTF-8')),
-            $titleStyle, ['alignment' => 'center', 'spaceBefore' => 40]
-        );
-        $section->addText('Năm học ' . examEsc((string)($exam['year'] ?? '')) . ' - ' . examEsc((string)($exam['semester'] ?? '')), $normalStyle, ['alignment' => 'center']);
-        $section->addText('ĐỀ ' . examEsc((string)$label), ['name' => 'Times New Roman', 'size' => 16, 'bold' => true], ['alignment' => 'center', 'spaceAfter' => 40]);
-        $section->addText('Thời gian làm bài: ' . examEsc((string)($exam['duration'] ?? '45')) . ' phút (không kể thời gian phát đề)', $normalStyle, ['alignment' => 'center', 'spaceAfter' => 60]);
-        $section->addText('Họ và tên học sinh: ...............................................  Lớp: .............', $normalStyle);
-        $section->addText('', $normalStyle, ['spaceAfter' => 40]);
-
-        $partIdx = 0;
-
-        // PHẦN I — TNKQ nhiều lựa chọn
-        if (!empty($part1)) {
-            $roman = $romanNumerals[$partIdx++];
-            $section->addText("PHẦN {$roman}. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN (" . $calcPts($part1) . " điểm)", $headingStyle, ['spaceBefore' => 120, 'spaceAfter' => 40]);
-            $section->addText("Học sinh trả lời từ câu 1 đến câu " . count($part1) . ", mỗi câu chỉ chọn một phương án.", $italicStyle, ['spaceAfter' => 80]);
-            foreach ($part1 as $idx => $q) {
-                $n = $idx + 1;
-                $section->addText("Câu {$n}: " . examText($q['question'] ?? ''), $boldStyle, ['spaceAfter' => 30]);
-                if (!empty($q['options']) && is_array($q['options'])) {
-                    foreach ($q['options'] as $oi => $opt) {
-                        $section->addText('     ' . chr(65 + $oi) . '. ' . examText($opt), $normalStyle, ['spaceAfter' => 20]);
-                    }
-                }
-                $section->addText('', $normalStyle, ['spaceAfter' => 50]);
-            }
-        }
-
-        // PHẦN II — Đúng/Sai
-        if (!empty($part2)) {
-            $roman = $romanNumerals[$partIdx++];
-            $section->addText("PHẦN {$roman}. TRẮC NGHIỆM ĐÚNG SAI (" . $calcPts($part2) . " điểm)", $headingStyle, ['spaceBefore' => 120, 'spaceAfter' => 40]);
-            $section->addText("Trong mỗi ý " . examDsLetters($part2) . " ở mỗi câu, học sinh ghi Đúng hoặc Sai.", $italicStyle, ['spaceAfter' => 80]);
-            foreach ($part2 as $idx => $q) {
-                $n = $idx + 1;
-                $section->addText("Câu {$n}: " . examText($q['question'] ?? ''), $boldStyle, ['spaceAfter' => 30]);
-                if (!empty($q['items']) && is_array($q['items'])) {
-                    foreach ($q['items'] as $ii => $item) {
-                        $lbl = $item['label'] ?? chr(97 + $ii);
-                        $section->addText('     ' . examEsc((string)$lbl) . ') ' . examText($item['statement'] ?? $item['text'] ?? ''), $normalStyle, ['spaceAfter' => 20]);
-                    }
-                }
-                $section->addText('', $normalStyle, ['spaceAfter' => 50]);
-            }
-        }
-
-        // PHẦN III — Tự luận
-        if (!empty($part3)) {
-            $roman = $romanNumerals[$partIdx++];
-            $section->addText("PHẦN {$roman}. TỰ LUẬN (" . $calcPts($part3) . " điểm)", $headingStyle, ['spaceBefore' => 120, 'spaceAfter' => 80]);
-            foreach ($part3 as $idx => $q) {
-                $n = $idx + 1;
-                $section->addText("Câu {$n} (" . ($q['points'] ?? '') . " điểm): " . examText($q['question'] ?? ''), $boldStyle, ['spaceAfter' => 40]);
-                $section->addText('', $normalStyle, ['spaceAfter' => 60]);
-            }
-        }
-
-        // ── Đáp án đề ──────────────────────────────────────────────
-        $section->addPageBreak();
-        $section->addText('ĐÁP ÁN VÀ HƯỚNG DẪN CHẤM - ĐỀ ' . $label, $titleStyle, ['alignment' => 'center', 'spaceAfter' => 120]);
-
-        if (!empty($part1)) {
-            $section->addText('I. ĐÁP ÁN TRẮC NGHIỆM NHIỀU LỰA CHỌN', $headingStyle, ['spaceBefore' => 60, 'spaceAfter' => 40]);
-            $t1 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
-            $t1->addRow(330);
-            $t1->addCell(1500, ['bgColor' => 'E0E0E0'])->addText('Câu', $boldStyle, ['alignment' => 'center']);
-            $t1->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Đáp án', $boldStyle, ['alignment' => 'center']);
-            $t1->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Mức độ', $boldStyle, ['alignment' => 'center']);
-            $t1->addCell(4500, ['bgColor' => 'E0E0E0'])->addText('Điểm', $boldStyle, ['alignment' => 'center']);
-            foreach ($part1 as $idx => $q) {
-                $ans = '';
-                if (isset($q['correct'])) {
-                    if (is_array($q['correct'])) {
-                        $ans = implode(', ', array_map(fn($c) => is_numeric($c) ? chr(65 + (int)$c) : strtoupper((string)$c), $q['correct']));
-                    } elseif (is_numeric($q['correct'])) {
-                        $ans = chr(65 + (int)$q['correct']);
-                    } else {
-                        $ans = strtoupper((string)$q['correct']);
-                    }
-                }
-                $t1->addRow();
-                $t1->addCell(1500)->addText($idx + 1, $normalStyle, ['alignment' => 'center']);
-                $t1->addCell(2000)->addText(examEsc($ans), $boldStyle, ['alignment' => 'center']);
-                $t1->addCell(2000)->addText(examEsc((string)($q['level'] ?? 'NB')), $normalStyle, ['alignment' => 'center']);
-                $t1->addCell(4500)->addText($q['points'] ?? '', $normalStyle, ['alignment' => 'center']);
-            }
-            $section->addText('', $normalStyle, ['spaceAfter' => 80]);
-        }
-
-        if (!empty($part2)) {
-            $section->addText('II. ĐÁP ÁN TRẮC NGHIỆM ĐÚNG SAI', $headingStyle, ['spaceBefore' => 60, 'spaceAfter' => 40]);
-            $t2 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
-            $t2->addRow(330);
-            $t2->addCell(1200, ['bgColor' => 'E0E0E0'])->addText('Câu', $boldStyle, ['alignment' => 'center']);
-            $t2->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Ý', $boldStyle, ['alignment' => 'center']);
-            $t2->addCell(3000, ['bgColor' => 'E0E0E0'])->addText('Đáp án (Đ/S)', $boldStyle, ['alignment' => 'center']);
-            $t2->addCell(2500, ['bgColor' => 'E0E0E0'])->addText('Điểm', $boldStyle, ['alignment' => 'center']);
-            foreach ($part2 as $idx => $q) {
-                $items = $q['items'] ?? [];
-                foreach ($items as $ii => $item) {
-                    $lbl = $item['label'] ?? chr(97 + $ii);
-                    $isT = ($item['correct'] === true || $item['correct'] === 1 || $item['correct'] === 'true' || $item['correct'] === 'dung' || $item['correct'] === 'Đúng');
-                    $t2->addRow();
-                    $t2->addCell(1200)->addText($ii === 0 ? ($idx + 1) : '', $boldStyle, ['alignment' => 'center']);
-                    $t2->addCell(2000)->addText(examEsc((string)$lbl) . ')', $normalStyle, ['alignment' => 'center']);
-                    $t2->addCell(3000)->addText($isT ? 'Đúng' : 'Sai', $boldStyle, ['alignment' => 'center']);
-                    $t2->addCell(2500)->addText($ii === 0 ? ($q['points'] ?? '') : '', $normalStyle, ['alignment' => 'center']);
-                }
-            }
-            $section->addText('', $normalStyle, ['spaceAfter' => 80]);
-        }
-
-        if (!empty($part3)) {
-            $section->addText('III. HƯỚNG DẪN CHẤM TỰ LUẬN', $headingStyle, ['spaceBefore' => 60, 'spaceAfter' => 40]);
-            foreach ($part3 as $idx => $q) {
-                $section->addText('Câu ' . ($idx + 1) . ' (' . ($q['points'] ?? '') . ' điểm):', $boldStyle, ['spaceAfter' => 20]);
-                $guide = examText($q['suggested_answer'] ?? $q['answer'] ?? 'Theo biểu điểm và đáp án chi tiết của tổ chuyên môn.');
-                $section->addText('   ' . $guide, $normalStyle, ['spaceAfter' => 50]);
-            }
-        }
+        // ── Header đề (bảng tiêu đề giống mẫu Bộ GD&ĐT) + câu hỏi ──────────────
+        examRenderHeaderTable($section, $exam, (string)$label);
+        examRenderQuestions($section, $variant);
 
         if ($vIdx < $lastVariant) {
             $section->addPageBreak();
@@ -653,30 +550,240 @@ function exportExamPaperDirect(array $exam) {
         throw new Exception('Không thể tạo file Word.');
     }
 
-    $fileSize = filesize($tempPath);
-
-    while (ob_get_level()) ob_end_clean();
-    if (function_exists('apache_setenv')) @apache_setenv('no-gzip', '1');
-    @ini_set('zlib.output_compression', 'Off');
-
-    header('Content-Description: File Transfer');
-    header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    header('Content-Disposition: attachment; filename="' . $outputFilename . '"');
-    header('Content-Transfer-Encoding: binary');
-    header('Expires: 0');
-    header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
-    header('Pragma: public');
-    header('Content-Length: ' . $fileSize);
-
-    $handle = fopen($tempPath, 'rb');
-    if ($handle === false) {
+    try {
+        streamDocxFile($tempPath, $outputFilename);
+    } finally {
         @unlink($tempPath);
-        throw new Exception('Không thể đọc file Word.');
     }
-    while (!feof($handle)) {
-        echo fread($handle, 8192);
-        flush();
+}
+
+/**
+ * Xuất Hướng dẫn chấm: bảng Câu/Đáp án/Mức độ/Điểm (TNKQ), Câu/Ý/Đáp án/Mức độ/Điểm (Đúng-Sai),
+ * Câu/Nội dung đáp án/Mức độ/Điểm (Tự luận) cho từng mã đề — tách riêng khỏi file đề thi.
+ */
+function exportGradingGuide(array $exam) {
+    $phpWord = new PhpWord();
+    $phpWord->setDefaultFontName('Times New Roman');
+    $phpWord->setDefaultFontSize(13);
+    $st = examStyles();
+
+    $section = $phpWord->addSection([
+        'marginTop' => 900, 'marginBottom' => 900, 'marginLeft' => 1100, 'marginRight' => 1100,
+    ]);
+
+    $section->addText(
+        examEsc(mb_strtoupper('HƯỚNG DẪN CHẤM - ' . ($exam['examType'] ?? 'KIỂM TRA') . ' - MÔN: ' . ($exam['subject'] ?? ''), 'UTF-8')),
+        $st['title'], ['alignment' => 'center', 'spaceAfter' => 40]
+    );
+    $section->addText(
+        'Năm học ' . examEsc((string)($exam['year'] ?? '')) . ' - ' . examEsc((string)($exam['semester'] ?? '')),
+        $st['normal'], ['alignment' => 'center', 'spaceAfter' => 120]
+    );
+
+    $variants = $exam['variants'] ?? [];
+    $lastVariant = count($variants) - 1;
+
+    foreach ($variants as $vIdx => $variant) {
+        $label = $variant['variant'] ?? chr(65 + $vIdx);
+        [$part1, $part2, $part3] = examSplitParts($variant['questions'] ?? []);
+
+        $section->addText('ĐỀ ' . examEsc((string)$label), $st['title'], ['alignment' => 'center', 'spaceAfter' => 80]);
+
+        if (!empty($part1)) {
+            $section->addText('I. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t1 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t1->addRow();
+            $t1->addCell(1500, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t1->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Đáp án', $st['bold'], ['alignment' => 'center']);
+            $t1->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Mức độ', $st['bold'], ['alignment' => 'center']);
+            $t1->addCell(4500, ['bgColor' => 'E0E0E0'])->addText('Điểm', $st['bold'], ['alignment' => 'center']);
+            foreach ($part1 as $idx => $q) {
+                $t1->addRow();
+                $t1->addCell(1500)->addText($idx + 1, $st['normal'], ['alignment' => 'center']);
+                $t1->addCell(2000)->addText(examEsc(examCorrectLabel($q)), $st['bold'], ['alignment' => 'center']);
+                $t1->addCell(2000)->addText(examEsc((string)($q['level'] ?? 'NB')), $st['normal'], ['alignment' => 'center']);
+                $t1->addCell(4500)->addText($q['points'] ?? '', $st['normal'], ['alignment' => 'center']);
+            }
+            $section->addText('', $st['normal'], ['spaceAfter' => 80]);
+        }
+
+        if (!empty($part2)) {
+            $section->addText('II. TRẮC NGHIỆM ĐÚNG/SAI', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t2 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t2->addRow();
+            $t2->addCell(1200, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(1500, ['bgColor' => 'E0E0E0'])->addText('Ý', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(2800, ['bgColor' => 'E0E0E0'])->addText('Đáp án', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(2500, ['bgColor' => 'E0E0E0'])->addText('Mức độ', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Điểm', $st['bold'], ['alignment' => 'center']);
+            foreach ($part2 as $idx => $q) {
+                $items = $q['items'] ?? [];
+                foreach ($items as $ii => $item) {
+                    $lbl = $item['label'] ?? chr(97 + $ii);
+                    $t2->addRow();
+                    $t2->addCell(1200)->addText($ii === 0 ? ($idx + 1) : '', $st['bold'], ['alignment' => 'center']);
+                    $t2->addCell(1500)->addText(examEsc((string)$lbl) . ')', $st['normal'], ['alignment' => 'center']);
+                    $t2->addCell(2800)->addText(examItemLabel($item) ? 'Đúng' : 'Sai', $st['bold'], ['alignment' => 'center']);
+                    $t2->addCell(2500)->addText($ii === 0 ? examEsc((string)($q['level'] ?? 'NB')) : '', $st['normal'], ['alignment' => 'center']);
+                    $t2->addCell(2000)->addText($ii === 0 ? ($q['points'] ?? '') : '', $st['normal'], ['alignment' => 'center']);
+                }
+            }
+            $section->addText('', $st['normal'], ['spaceAfter' => 80]);
+        }
+
+        if (!empty($part3)) {
+            $section->addText('III. TỰ LUẬN', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t3 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t3->addRow();
+            $t3->addCell(1200, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t3->addCell(6300, ['bgColor' => 'E0E0E0'])->addText('Nội dung đáp án', $st['bold'], ['alignment' => 'center']);
+            $t3->addCell(1500, ['bgColor' => 'E0E0E0'])->addText('Mức độ', $st['bold'], ['alignment' => 'center']);
+            $t3->addCell(1000, ['bgColor' => 'E0E0E0'])->addText('Điểm', $st['bold'], ['alignment' => 'center']);
+            foreach ($part3 as $idx => $q) {
+                $guide = examText($q['suggested_answer'] ?? $q['answer'] ?? 'Theo biểu điểm và đáp án chi tiết của tổ chuyên môn.');
+                $t3->addRow();
+                $t3->addCell(1200)->addText($idx + 1, $st['normal'], ['alignment' => 'center']);
+                $t3->addCell(6300)->addText($guide, $st['normal']);
+                $t3->addCell(1500)->addText(examEsc((string)($q['level'] ?? 'NB')), $st['normal'], ['alignment' => 'center']);
+                $t3->addCell(1000)->addText($q['points'] ?? '', $st['normal'], ['alignment' => 'center']);
+            }
+        }
+
+        if ($vIdx < $lastVariant) {
+            $section->addPageBreak();
+        }
     }
-    fclose($handle);
-    @unlink($tempPath);
+
+    $slug = mtn_exam_slug(($exam['title'] ?? 'de-thi'));
+    $outputFilename = 'HuongDanCham_' . $slug . '_' . date('Ymd_His') . '.docx';
+    $tempPath = sys_get_temp_dir() . '/' . uniqid('cvd_cham_', true) . '.docx';
+
+    IOFactory::createWriter($phpWord, 'Word2007')->save($tempPath);
+    if (!is_file($tempPath) || filesize($tempPath) === 0) {
+        @unlink($tempPath);
+        throw new Exception('Không thể tạo file Word.');
+    }
+    try {
+        streamDocxFile($tempPath, $outputFilename);
+    } finally {
+        @unlink($tempPath);
+    }
+}
+
+/**
+ * Xuất Đáp án: chỉ Câu/Đáp án (TNKQ), Câu/Ý/Đáp án (Đúng-Sai), Câu/Nội dung đáp án (Tự luận).
+ * Không có cột Mức độ/Điểm — gọn như file đáp án mẫu.
+ */
+function exportAnswerKey(array $exam) {
+    $phpWord = new PhpWord();
+    $phpWord->setDefaultFontName('Times New Roman');
+    $phpWord->setDefaultFontSize(13);
+    $st = examStyles();
+
+    $section = $phpWord->addSection([
+        'marginTop' => 900, 'marginBottom' => 900, 'marginLeft' => 1100, 'marginRight' => 1100,
+    ]);
+
+    $section->addText(
+        examEsc(mb_strtoupper('ĐÁP ÁN - ' . ($exam['examType'] ?? 'KIỂM TRA') . ' - MÔN: ' . ($exam['subject'] ?? ''), 'UTF-8')),
+        $st['title'], ['alignment' => 'center', 'spaceAfter' => 40]
+    );
+    $section->addText(
+        'Năm học ' . examEsc((string)($exam['year'] ?? '')) . ' - ' . examEsc((string)($exam['semester'] ?? '')),
+        $st['normal'], ['alignment' => 'center', 'spaceAfter' => 120]
+    );
+
+    $variants = $exam['variants'] ?? [];
+    $lastVariant = count($variants) - 1;
+
+    foreach ($variants as $vIdx => $variant) {
+        $label = $variant['variant'] ?? chr(65 + $vIdx);
+        [$part1, $part2, $part3] = examSplitParts($variant['questions'] ?? []);
+
+        $section->addText('ĐỀ ' . examEsc((string)$label), $st['title'], ['alignment' => 'center', 'spaceAfter' => 80]);
+
+        if (!empty($part1)) {
+            $section->addText('I. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t1 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t1->addRow();
+            $t1->addCell(3000, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t1->addCell(7000, ['bgColor' => 'E0E0E0'])->addText('Đáp án', $st['bold'], ['alignment' => 'center']);
+            foreach ($part1 as $idx => $q) {
+                $t1->addRow();
+                $t1->addCell(3000)->addText($idx + 1, $st['normal'], ['alignment' => 'center']);
+                $t1->addCell(7000)->addText(examEsc(examCorrectLabel($q)), $st['bold'], ['alignment' => 'center']);
+            }
+            $section->addText('', $st['normal'], ['spaceAfter' => 80]);
+        }
+
+        if (!empty($part2)) {
+            $section->addText('II. TRẮC NGHIỆM ĐÚNG/SAI', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t2 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t2->addRow();
+            $t2->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(2000, ['bgColor' => 'E0E0E0'])->addText('Ý', $st['bold'], ['alignment' => 'center']);
+            $t2->addCell(6000, ['bgColor' => 'E0E0E0'])->addText('Đáp án', $st['bold'], ['alignment' => 'center']);
+            foreach ($part2 as $idx => $q) {
+                $items = $q['items'] ?? [];
+                foreach ($items as $ii => $item) {
+                    $lbl = $item['label'] ?? chr(97 + $ii);
+                    $t2->addRow();
+                    $t2->addCell(2000)->addText($ii === 0 ? ($idx + 1) : '', $st['bold'], ['alignment' => 'center']);
+                    $t2->addCell(2000)->addText(examEsc((string)$lbl) . ')', $st['normal'], ['alignment' => 'center']);
+                    $t2->addCell(6000)->addText(examItemLabel($item) ? 'Đúng' : 'Sai', $st['bold'], ['alignment' => 'center']);
+                }
+            }
+            $section->addText('', $st['normal'], ['spaceAfter' => 80]);
+        }
+
+        if (!empty($part3)) {
+            $section->addText('III. TỰ LUẬN', $st['heading'], ['spaceBefore' => 60, 'spaceAfter' => 40]);
+            $t3 = $section->addTable(['borderSize' => 6, 'borderColor' => '000000', 'width' => 100 * 50, 'unit' => 'pct']);
+            $t3->addRow();
+            $t3->addCell(1500, ['bgColor' => 'E0E0E0'])->addText('Câu', $st['bold'], ['alignment' => 'center']);
+            $t3->addCell(8500, ['bgColor' => 'E0E0E0'])->addText('Nội dung đáp án', $st['bold'], ['alignment' => 'center']);
+            foreach ($part3 as $idx => $q) {
+                $guide = examText($q['suggested_answer'] ?? $q['answer'] ?? '');
+                $t3->addRow();
+                $t3->addCell(1500)->addText($idx + 1, $st['normal'], ['alignment' => 'center']);
+                $t3->addCell(8500)->addText($guide, $st['normal']);
+            }
+        }
+
+        if ($vIdx < $lastVariant) {
+            $section->addPageBreak();
+        }
+    }
+
+    $slug = mtn_exam_slug(($exam['title'] ?? 'de-thi'));
+    $outputFilename = 'DapAn_' . $slug . '_' . date('Ymd_His') . '.docx';
+    $tempPath = sys_get_temp_dir() . '/' . uniqid('cvd_dapan_', true) . '.docx';
+
+    IOFactory::createWriter($phpWord, 'Word2007')->save($tempPath);
+    if (!is_file($tempPath) || filesize($tempPath) === 0) {
+        @unlink($tempPath);
+        throw new Exception('Không thể tạo file Word.');
+    }
+    try {
+        streamDocxFile($tempPath, $outputFilename);
+    } finally {
+        @unlink($tempPath);
+    }
+}
+
+/** Nhãn đáp án đúng (A/B/C/D...) của một câu TNKQ từ field "correct". */
+function examCorrectLabel(array $q): string {
+    if (!isset($q['correct'])) return '';
+    $c = $q['correct'];
+    if (is_array($c)) {
+        return implode(', ', array_map(fn($z) => is_numeric($z) ? chr(65 + (int)$z) : mb_strtoupper((string)$z, 'UTF-8'), $c));
+    }
+    if (is_numeric($c)) return chr(65 + (int)$c);
+    return mb_strtoupper((string)$c, 'UTF-8');
+}
+
+/** True nếu một ý (item) của câu Đúng/Sai được đánh dấu là "Đúng". */
+function examItemLabel(array $item): bool {
+    $c = $item['correct'] ?? null;
+    return ($c === true || $c === 1 || $c === '1' || $c === 'true' || $c === 'dung' || $c === 'Đúng' || $c === 'đúng');
 }
