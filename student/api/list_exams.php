@@ -19,6 +19,14 @@ if (file_exists($subjectsFile)) {
     }
 }
 
+$teacherNames = [];
+$usersFile = __DIR__ . '/../../admin/user.json';
+if (file_exists($usersFile)) {
+    foreach (json_decode(file_get_contents($usersFile), true) ?: [] as $uname => $u) {
+        $teacherNames[$uname] = $u['fullname'] ?? $uname;
+    }
+}
+
 $scoresByExam = [];
 if ($studentCode) {
     $scoreFile = __DIR__ . '/../../shared/scores/' . preg_replace('/[^A-Za-z0-9_\-]/', '', $studentCode) . '.json';
@@ -59,11 +67,13 @@ if ($grade !== '') {
                 $scheduleStatus = exam_schedule_status($data);
                 $status = $done ? 'done' : $scheduleStatus; // đã làm luôn ưu tiên hiển thị "done"
 
+                $teacherUsername = $data['teacher'] ?? '';
                 $exams[] = [
                     'test_id'          => $testId,
                     'test_name'        => $data['test_name'] ?? 'Bài kiểm tra',
                     'subject_id'       => (int)$subjectId,
                     'subject_name'     => $subject['name'] ?? 'Môn học',
+                    'teacher_name'     => $teacherNames[$teacherUsername] ?? $teacherUsername,
                     'exam_type'        => $data['exam_type'] ?? 'practice',
                     'time_limit'       => (int)($data['time_limit'] ?? 45),
                     'total_questions'  => (int)($data['total_questions'] ?? count($data['questions'] ?? [])),

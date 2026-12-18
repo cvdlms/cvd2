@@ -491,7 +491,7 @@ if (isset($_GET['exam_blocked'])) {
     return (
       '<article class="exam-card">' +
         '<div class="exam-top">' +
-          '<div><div class="exam-subject">'+e.subject_name+'</div><div class="exam-title">'+e.test_name+'</div></div>' +
+          '<div><div class="exam-subject">'+e.subject_name+(e.teacher_name ? ' · GV '+e.teacher_name : '')+'</div><div class="exam-title">'+e.test_name+'</div></div>' +
           '<span class="pill pill-'+e.status+'">'+STATUS_LABEL[e.status]+'</span>' +
         '</div>' +
         '<div class="exam-info"><span>'+ICONS.doc+metaText+'</span></div>' +
