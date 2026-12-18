@@ -602,7 +602,7 @@ if (isset($_GET['exam_blocked'])) {
       return;
     }
 
-    if(nameEl) nameEl.textContent = hero.test_name + ' — Môn ' + hero.subject_name;
+    if(nameEl) nameEl.textContent = hero.test_name + ' — Môn ' + hero.subject_name + (hero.teacher_name ? ' (GV ' + hero.teacher_name + ')' : '');
     if(qEl) qEl.textContent = hero.total_questions + ' câu trắc nghiệm';
     if(tEl) tEl.textContent = 'Thời lượng ' + hero.time_limit + ' phút';
     if(timerWrap) timerWrap.style.display = '';
