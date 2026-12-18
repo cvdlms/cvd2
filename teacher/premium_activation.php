@@ -48,7 +48,7 @@ $messageType = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'activate_key') {
         $keyCode = trim($_POST['key_code'] ?? '');
-        $result = activatePremiumByKey($username, $keyCode);
+        $result = activatePremiumWithKey($username, $keyCode);
         $message = $result['message'];
         $messageType = $result['success'] ? 'success' : 'danger';
         
